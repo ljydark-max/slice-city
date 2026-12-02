@@ -39,6 +39,9 @@ canvas{display:block}
 #hpBox{position:fixed;top:14px;left:16px;width:min(200px,40vw);background:var(--panel);border-radius:12px;padding:8px 12px;box-shadow:var(--shadow);pointer-events:none}
 #hpLabel{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:5px;font-variant-numeric:tabular-nums}
 #hpBar{height:10px;border-radius:999px;background:rgba(120,120,130,.25);overflow:hidden}
+#bossBox{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:min(340px,72vw);text-align:center;pointer-events:none;font-weight:700;font-size:13px;color:#fff;background:rgba(24,12,22,.62);border-radius:12px;padding:6px 12px 8px}
+#bossBar{height:9px;margin-top:4px;border-radius:999px;background:rgba(0,0,0,.35);overflow:hidden;border:1px solid rgba(255,255,255,.5)}
+#bossFill{height:100%;width:100%;background:linear-gradient(90deg,#b0123a,#ff4d6d);transition:width .2s}
 #hpFill{height:100%;width:100%;background:#e0453a;border-radius:999px;transition:width .2s}
 #weapons{position:fixed;top:14px;right:14px;display:flex;gap:6px;background:var(--panel);padding:5px;border-radius:999px;box-shadow:var(--shadow)}
 #weapons button{font:inherit;font-weight:700;font-size:14px;border:0;border-radius:999px;padding:7px 14px;background:transparent;color:var(--ink);cursor:pointer}
@@ -57,6 +60,7 @@ canvas{display:block}
 <body>
 <canvas id="fx"></canvas>
 <div id="hud"><div id="count">0 / 10</div><div id="countLabel">모기 적중 · 남은 시간 60초</div></div>
+<div id="bossBox" class="hidden"><div id="bossName"></div><div id="bossBar"><div id="bossFill"></div></div></div>
 <div id="hpBox"><div id="hpLabel">체력 <span id="hpNum">100</span></div><div id="hpBar"><div id="hpFill"></div></div></div>
 <div id="pop">+1</div>
 <div id="weapons"><button data-w="sword" class="on">1 칼</button><button data-w="fist">2 주먹</button></div>
@@ -81,6 +85,7 @@ canvas{display:block}
 import * as THREE from 'three';
 import * as RAPIER_NS from 'rapier';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const RAPIER = (RAPIER_NS.default && RAPIER_NS.default.init) ? RAPIER_NS.default : RAPIER_NS;
 const $ = s => document.querySelector(s);
 
@@ -2151,50 +2156,99 @@ const mosqTex = (() => {
   const T = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
   return { stripe: T(stripe), wing: T(wing) };
 })();
-// Meshy로 만든 모기 여인 모델(mosquito.glb). 불러오기 전이나 실패하면 아래 도형 모델을 쓴다
-let mosqModel = null;
-new GLTFLoader().load('mosquito.glb', gl => {
-  const root = gl.scene, box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-  const k = 4.6 / size.y;                                 // 키 4.6m(사람 세 배)
-  root.scale.setScalar(k); root.position.set(-c.x * k, -c.y * k, -c.z * k);
-  root.traverse(o => { if (o.isMesh) { o.castShadow = true; for (const m of [].concat(o.material)) { if (!m.metalnessMap) m.metalness = 0; m.roughness = Math.max(m.roughness ?? 0.6, 0.45); } } });
-  mosqModel = new THREE.Group(); mosqModel.add(root);
-  for (const m of mqs) { scene.remove(m.mesh.g); const g = makeMosq(); g.g.position.copy(m.mesh.g.position); g.g.quaternion.copy(m.mesh.g.quaternion); g.g.visible = m.mesh.g.visible; m.mesh = g; }
-}, undefined, e => console.warn('모기 모델을 불러오지 못해 기본 모델을 씁니다', e));
-// 뼈대 없는 통짜 모델을 부위별로 움직인다(모델 좌표 기준, 키 약 1.9, 앞이 +z):
-// 날개 = 등 뒤(z<-0.1)에서 옆으로(|x|>0.2) 뻗은 얇은 판 → 등뼈 옆 경첩을 축으로 위아래·앞뒤로 퍼덕
-// 다리 = 치마 아래(y<-0.4) → 엉덩이를 축으로 앞뒤로 흔든다
-const MQ_GLSL = `
-uniform float uFlap; uniform float uLift; uniform float uLeg;
-mat3 mqRX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
+// Meshy로 만든 리깅 모기 여인(models/*.glb). 판마다 필요한 모델만 불러오고, 오기 전에는 아래 도형 모델을 쓴다
+const MODEL_NAME = { apose: '모기 여인', red: '붉은 모기', blue: '푸른 모기', green: '초록 모기', purple: '보라 마녀', pink: '분홍 모기', queen: '모기 여왕', empress: '모기 황후', dark: '어둠의 마녀' };
+const POSE_BONES = ['Spine01', 'Spine02', 'Head', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot'];
+const rigLoad = new Map(), rigReady = new Map();
+function loadRig(name) {
+  if (!rigLoad.has(name)) rigLoad.set(name, new Promise(res => new GLTFLoader().load('models/' + name + '.glb', gl => {
+    let t = null; try { t = prepRig(gl.scene); } catch (e) { console.warn('모델 준비 실패', name, e); }
+    rigReady.set(name, t); if (t) for (const M of mqs) if (M.kind === name && M.mesh.kind !== name) swapMesh(M);
+    res(t);
+  }, undefined, e => { console.warn('모델을 불러오지 못해 기본 모델을 씁니다', name, e); rigReady.set(name, null); res(null); })));
+  return rigLoad.get(name);
+}
+// 모델 한 번 손질: 크기 맞추기, 날개 정점 찾아 등뼈에 다시 붙이기(팔을 움직여도 날개가 따라가지 않게), 뼈 기준 자세 기록
+function prepRig(root) {
+  let sm = null; root.traverse(o => { if (o.isSkinnedMesh && !sm) sm = o; });
+  if (!sm) throw new Error('스킨 메시 없음');
+  root.updateMatrixWorld(true);
+  const geo = sm.geometry, P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, n = P.count;
+  const names = sm.skeleton.bones.map(b => b.name), spine = names.indexOf('Spine02') >= 0 ? names.indexOf('Spine02') : names.indexOf('Spine01');
+  let y0 = Infinity, y1 = -Infinity; for (let i = 0; i < n; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const wingBone = names.map(nm => /Arm|Shoulder|Spine/.test(nm) && !/Hand/.test(nm));
+  const aw = new Float32Array(n); let hy = 0, hz = -1, hc = 0;
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    if (z > -0.12 || y < y0 + 0.44 * (y1 - y0) || Math.abs(x) < 0.04) continue;
+    let dj = 0, dw = -1; for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > dw) { dw = w; dj = SI.getComponent(i, k); } }
+    if (!wingBone[dj]) continue;
+    aw[i] = Math.sign(x); SI.setXYZW(i, spine, 0, 0, 0); SW.setXYZW(i, 1, 0, 0, 0);
+    if (Math.abs(x) < 0.2) { hy += y; hz = Math.max(hz, z); hc++; }
+  }
+  SI.needsUpdate = SW.needsUpdate = true; geo.setAttribute('aWing', new THREE.BufferAttribute(aw, 1));
+  const hinge = new THREE.Vector3(0.05, hc ? hy / hc : y0 + 0.75 * (y1 - y0), Math.min(hz + 0.02, -0.1));
+  for (const m of [].concat(sm.material)) { m.metalness = 0; m.roughness = 0.62; m.emissive?.setRGB(0, 0, 0); m.emissiveMap = null; }
+  sm.castShadow = true; sm.frustumCulled = false;
+  const rq = root.getWorldQuaternion(new THREE.Quaternion()).invert(), pose = {}, wq = new THREE.Quaternion();
+  for (const nm of POSE_BONES) {
+    const b = root.getObjectByName(nm); if (!b) continue;
+    const Pq = rq.clone().multiply(b.parent.getWorldQuaternion(wq));
+    pose[nm] = { rest: b.quaternion.clone(), P: Pq, Pi: Pq.clone().invert() };
+  }
+  const la = root.getObjectByName('LeftArm'), side = la ? Math.sign(root.worldToLocal(la.getWorldPosition(new THREE.Vector3())).x) || 1 : 1;
+  const k = 4.6 / (y1 - y0), obj = new THREE.Group(); root.scale.setScalar(k); root.position.y = -(y0 + y1) / 2 * k; obj.add(root);
+  return { obj, pose, hinge, side };
+}
+const RIG_GLSL = `
+attribute float aWing; uniform float uFlap; uniform float uLift; uniform vec3 uHinge;
 mat3 mqRY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
 mat3 mqRZ(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0., -s,c,0., 0.,0.,1.); }
-void mqPart(vec3 p, out mat3 R, out vec3 piv){
-  float ax = abs(p.x), sx = p.x < 0. ? -1. : 1.;
-  float ww = smoothstep(0.2, 0.38, ax) * (1. - smoothstep(-0.2, -0.08, p.z)) * smoothstep(-0.3, -0.12, p.y);
-  ww *= max(smoothstep(0.05, 0.16, p.y), smoothstep(0.46, 0.58, ax));
-  float lw = 1. - smoothstep(-0.56, -0.4, p.y);
-  R = mat3(1.); piv = vec3(0.);
-  if (ww > 0.001) { piv = vec3(sx * 0.1, 0.32, -0.16); R = mqRY(sx * uFlap * 0.55 * ww) * mqRZ(sx * (uFlap + uLift) * ww); }
-  else if (lw > 0.001) { piv = vec3(0., -0.34, 0.03); R = mqRX(uLeg * lw); }
-}`;
-function animateMosqMat(m, u) {
+mat3 mqWing(){ float sx = sign(aWing); return abs(aWing) > 0.5 ? mqRY(sx * uFlap * 0.5) * mqRZ(sx * (uFlap + uLift)) : mat3(1.); }`;
+function animateRigMat(m, u) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + MQ_GLSL)
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  mat3 mqR; vec3 mqP; mqPart(position, mqR, mqP); objectNormal = mqR * objectNormal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = mqP + mqR * (transformed - mqP);');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + RIG_GLSL)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  mat3 mqR = mqWing(); objectNormal = mqR * objectNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vec3 mqP = vec3(sign(aWing) * uHinge.x, uHinge.y, uHinge.z); transformed = mqP + mqR * (transformed - mqP);');
   };
-  m.customProgramCacheKey = () => 'mosq-anim';
+  m.customProgramCacheKey = () => 'mosq-rig';
 }
-function makeMosq() {
-  if (mosqModel) {
-    const g = new THREE.Group(), inner = mosqModel.clone(true), mats = [];
-    const u = { uFlap: { value: 0 }, uLift: { value: 0 }, uLeg: { value: 0 } };
-    inner.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(m => { const c = m.clone(); mats.push(c); animateMosqMat(c, u); return c; }); if (o.material.length === 1) o.material = o.material[0]; } });
-    g.add(inner); scene.add(g);
-    return { g, inner, wings: [], mats, shared: true, u };
+function makeRig(kind, tpl, scale) {
+  const g = new THREE.Group(), inner = new THREE.Group(), body = SkeletonUtils.clone(tpl.obj), mats = [];
+  const u = { uFlap: { value: 0 }, uLift: { value: 0 }, uHinge: { value: tpl.hinge } };
+  body.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(m => { const c = m.clone(); mats.push(c); animateRigMat(c, u); return c; }); if (o.material.length === 1) o.material = o.material[0]; } });
+  const bones = {}; for (const nm in tpl.pose) { const b = body.getObjectByName(nm); if (b) bones[nm] = { bone: b, ...tpl.pose[nm] }; }
+  inner.add(body); inner.scale.setScalar(scale); g.add(inner); scene.add(g);
+  return { g, inner, wings: [], mats, shared: true, u, rig: true, bones, side: tpl.side, kind };
+}
+const _re = new THREE.Euler(), _rq = new THREE.Quaternion(), _rq2 = new THREE.Quaternion();
+function setBone(b, rx, ry, rz) {                     // 모델 기준 축으로 돌린다: L' = P⁻¹·R·P·L
+  if (!b) return; _rq.setFromEuler(_re.set(rx, ry, rz, 'YXZ'));
+  b.bone.quaternion.copy(_rq2.copy(b.Pi).multiply(_rq).multiply(b.P).multiply(b.rest));
+}
+// 나는 자세: 다리는 뒤로 모아 번갈아 차고, 팔은 앞으로. 돌진(d=1)할 땐 두 팔을 뻗어 덮친다
+function poseRig(mesh, t, d) {
+  const B = mesh.bones;
+  for (const [L, k] of [['Left', 1], ['Right', -1]]) {
+    const sx = k * mesh.side, ph = t * 1.3 + (k > 0 ? 0 : Math.PI);
+    setBone(B[L + 'UpLeg'], 0.3 + 0.22 * Math.sin(ph) + 0.35 * d, 0, sx * 0.05);
+    setBone(B[L + 'Leg'], 0.5 + 0.3 * Math.sin(ph + 0.9) + 0.2 * d, 0, 0);
+    setBone(B[L + 'Foot'], 0.6, 0, 0);
+    setBone(B[L + 'Arm'], -0.3 - 0.12 * Math.sin(t * 0.9 + k) - 1.0 * d, 0, sx * (0.12 + 0.15 * d));
+    setBone(B[L + 'ForeArm'], -0.4 + 0.12 * Math.sin(t * 0.9 + k + 0.5) - 0.2 * d, 0, 0);
   }
+  setBone(B.Spine01, 0.05 * Math.sin(t), 0, 0);
+  setBone(B.Head, -0.1 - 0.3 * d, 0.15 * Math.sin(t * 0.5), 0);
+}
+function swapMesh(M) {
+  const old = M.mesh, nm = makeMosq(M.kind, M.scale);
+  nm.g.position.copy(old.g.position); nm.g.quaternion.copy(old.g.quaternion); nm.g.visible = old.g.visible;
+  scene.remove(old.g); if (!old.shared) old.g.traverse(o => o.geometry?.dispose()); M.mesh = nm;
+}
+function makeMosq(kind = 'apose', scale = 1) {
+  const tpl = rigReady.get(kind);
+  if (tpl) return makeRig(kind, tpl, scale);
   const g = new THREE.Group();
   const S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, ...o });
   const skinM = S(0xf6dccd, { roughness: 0.45 }), dressM = S(0x1e1a24, { roughness: 0.35, metalness: 0.15 }), skirtM = S(0xffffff, { map: mosqTex.stripe, roughness: 0.4 });
@@ -2272,25 +2326,42 @@ function makeMosq() {
     const w2 = new THREE.Mesh(wGeo2, wingM); w2.position.set(sx * 0.85, -0.3, -0.12); w2.rotation.set(-0.35, sx * 0.25, -sx * 0.35); if (sx < 0) w2.scale.x = -1; pv.add(w2);
     return pv;
   });
-  scene.add(g);
-  return { g, wings, mats: [skinM, dressM, skirtM, hairM, gloveM] };
+  g.scale.setScalar(scale); scene.add(g);
+  return { g, wings, mats: [skinM, dressM, skirtM, hairM, gloveM], kind: null };
 }
 // 스테이지: 판이 오를수록 빨라지고 마릿수가 는다
 const STAGES = 10;
+// 판별 편성 [모델, 체력, 보스?] — 3·6·9판 중간 보스, 10판 여왕
+const ROSTER = [
+  [['apose', 10]],
+  [['red', 10]],
+  [['blue', 6], ['empress', 10, 1]],
+  [['green', 6], ['red', 6]],
+  [['purple', 6], ['pink', 6]],
+  [['pink', 4], ['blue', 4], ['dark', 12, 1]],
+  [['red', 5], ['green', 5], ['purple', 5]],
+  [['pink', 5], ['blue', 5], ['green', 5]],
+  [['purple', 3], ['red', 3], ['pink', 3], ['empress', 12, 1]],
+  [['queen', 14, 2], ['green', 3], ['blue', 3], ['pink', 3]],
+];
 const stageInfo = n => {
-  const count = [1, 1, 1, 2, 2, 2, 3, 3, 3, 4][n - 1];
-  return { count, hp: [10, 6, 5, 4][count - 1], spd: 1 + 0.07 * (n - 1) };
+  const list = ROSTER[n - 1].map(([kind, hp, boss]) => ({ kind, hp, boss: boss || 0, scale: boss === 2 ? 1.7 : boss ? 1.4 : 1 }));
+  return { list, count: list.length, total: list.reduce((a, m) => a + m.hp, 0), boss: list.find(m => m.boss), spd: 1 + 0.07 * (n - 1) };
 };
+const preloadStage = n => { if (n >= 1 && n <= STAGES) for (const m of ROSTER[n - 1]) loadRig(m[0]); };
+preloadStage(1); preloadStage(2);
 const mqs = [];
 function clearMosqs() { for (const m of mqs) { scene.remove(m.mesh.g); if (!m.mesh.shared) m.mesh.g.traverse(o => o.geometry?.dispose()); } mqs.length = 0; }
-function spawnMosqs(n, hp) {
+function spawnMosqs(list) {
   clearMosqs();
   camera.getWorldDirection(_mf); _mf.y = 0; _mf.normalize();
-  for (let i = 0; i < n; i++) {
+  const n = list.length;
+  list.forEach((s, i) => {
     const d = _mf.clone().applyAxisAngle(_yUp, (i - (n - 1) / 2) * 0.6);
-    mqs.push({ mesh: makeMosq(), pos: V(camPos.x + d.x * 55, 12 + i * 3, camPos.z + d.z * 55), vel: V(0, 0, 0), state: 'roam', wp: V(0, 10, 0), wpT: 0,
-      diveT: 3.5 + i * 1.3, t2: 0, inv: 0, flash: 0, phase: Math.random() * 6, hp, dead: false, deadT: 0, spin: V(0, 0, 0) });
-  }
+    mqs.push({ mesh: makeMosq(s.kind, s.scale), kind: s.kind, scale: s.scale, boss: s.boss, maxHp: s.hp, name: MODEL_NAME[s.kind],
+      pos: V(camPos.x + d.x * 55, 12 + i * 3, camPos.z + d.z * 55), vel: V(0, 0, 0), state: 'roam', wp: V(0, 10, 0), wpT: 0,
+      diveT: 3.5 + i * 1.3, t2: 0, inv: 0, flash: 0, phase: Math.random() * 6, hp: s.hp, dead: false, deadT: 0, spin: V(0, 0, 0), dv: 0 });
+  });
 }
 const liveMosqs = () => mqs.filter(m => !m.dead);
 function steerTo(M, target, speed, agility, dt) {
@@ -2307,7 +2378,7 @@ function biteSfx() {
 }
 function bite(M) {
   if (game.on) {
-    game.hp -= 4 + Math.random() * 3; hurt = 1; shake = Math.min(1.2, shake + 0.45); biteSfx(); updateCount();
+    game.hp -= (4 + Math.random() * 3) * (M.boss ? 1.6 : 1); hurt = 1; shake = Math.min(1.2, shake + 0.45); biteSfx(); updateCount();
     if (game.hp <= 0) endGame(false);
   }
   M.state = 'retreat'; M.t2 = 0.9; M.diveT = (2 + Math.random() * 1.8) * (0.7 + 0.3 * liveMosqs().length);
@@ -2375,14 +2446,13 @@ function updateMosq(dt, rdt) {
     if (M.vel.lengthSq() > 0.25) { const h = M.vel.clone(); h.y *= 0.25; mesh.g.lookAt(M.pos.clone().add(h)); }
     M.phase += rdt * 75;
     if (mesh.wings.length) { const k = Math.sin(M.phase); mesh.wings[0].rotation.set(0, -0.5 - 0.45 * k, -0.15 * k); mesh.wings[1].rotation.set(0, 0.5 + 0.45 * k, 0.15 * k); }
-    if (mesh.inner) {                                 // 통짜 모델: 날갯짓 대신 살랑살랑 떠다니는 흔들림과 날갯결 떨림
-      const p = M.phase * 0.035; mesh.inner.position.y = 0.18 * Math.sin(p * 2); mesh.inner.rotation.z = 0.07 * Math.sin(p); mesh.inner.rotation.x = 0.05 * Math.sin(p * 1.3) + Math.min(0.35, M.vel.length() * 0.006);
-      if (mesh.u) {
-        const fl = M.phase * 0.4;                    // 초당 약 5번 퍼덕
-        mesh.u.uFlap.value = 0.6 * Math.sin(fl); mesh.u.uLift.value = 0.15;
-        const dive = M.state === 'dive' ? 1 : 0;      // 돌진할 땐 다리를 뒤로 모으고, 평소엔 천천히 번갈아 찬다
-        mesh.u.uLeg.value = 0.28 * Math.sin(M.phase * 0.045) - 0.35 * dive;
-      }
+    if (mesh.rig) {                                   // 리깅 모델: 떠다니는 흔들림 + 뼈로 나는 자세 + 날갯짓
+      M.dv += ((M.state === 'dive' ? 1 : 0) - M.dv) * Math.min(1, rdt * 4);
+      const p = M.phase * 0.035, inr = mesh.inner;
+      inr.position.y = 0.18 * Math.sin(p * 2); inr.rotation.z = 0.07 * Math.sin(p);
+      inr.rotation.x = 0.05 * Math.sin(p * 1.3) + Math.min(0.35, M.vel.length() * 0.006) + 0.2 * M.dv;
+      mesh.u.uFlap.value = 0.55 * Math.sin(M.phase * 0.4); mesh.u.uLift.value = 0.12;
+      poseRig(mesh, p, M.dv);
     }
     const f = M.flash > 0 ? 1 : 0;
     for (const m of mesh.mats) m.emissive.setRGB(0.9 * f, 0.1 * f, 0.1 * f);
@@ -2426,11 +2496,14 @@ function updateCount() {
   $('#count').textContent = `${game.hits} / ${game.total}`;
   $('#countLabel').textContent = `스테이지 ${game.stage}/${STAGES} · 모기 ${liveMosqs().length}마리 · ${Math.ceil(game.time)}초`;
   $('#hpFill').style.width = Math.max(0, game.hp) + '%'; $('#hpNum').textContent = Math.max(0, Math.round(game.hp));
+  const B = game.on && mqs.find(m => m.boss && !m.dead);
+  $('#bossBox').classList.toggle('hidden', !B);
+  if (B) { $('#bossName').textContent = `${B.boss === 2 ? '최종 보스' : '중간 보스'} · ${B.name}`; $('#bossFill').style.width = (B.hp / B.maxHp * 100) + '%'; }
 }
 function startRound() {
   const st = stageInfo(game.stage);
-  game.on = true; game.over = false; game.time = LIMIT; game.hits = 0; game.hp = game.nextHp; game.total = st.count * st.hp; hurt = 0;
-  spawnMosqs(st.count, st.hp); startBuzz(); updateCount();
+  game.on = true; game.over = false; game.time = LIMIT; game.hits = 0; game.hp = game.nextHp; game.total = st.total; hurt = 0;
+  spawnMosqs(st.list); preloadStage(game.stage + 1); startBuzz(); updateCount();
 }
 function endGame(win) {
   if (game.over) return;
@@ -2438,7 +2511,7 @@ function endGame(win) {
   const last = win && game.stage >= STAGES;
   $('#winTitle').textContent = last ? '모기 모두 퇴치!' : win ? `스테이지 ${game.stage} 클리어` : game.hp <= 0 ? '쓰러졌다…' : '시간 초과';
   $('#winMsg').textContent = `스테이지 ${game.stage}/${STAGES} · 적중 ${game.hits} / ${game.total} · 남은 체력 ${Math.max(0, Math.round(game.hp))} · ${(LIMIT - game.time).toFixed(1)}초` +
-    (win && !last ? `\n다음 판: 모기 ${stageInfo(game.stage + 1).count}마리 · 더 빠르게 · 체력 30 회복` : '');
+    (win && !last ? (() => { const nx = stageInfo(game.stage + 1); return `\n다음 판: 모기 ${nx.count}마리${nx.boss ? ` · ${nx.boss.boss === 2 ? '최종' : '중간'} 보스 ${MODEL_NAME[nx.boss.kind]}` : ''} · 더 빠르게 · 체력 30 회복`; })() : '');
   $('#againBtn').textContent = last ? '처음부터' : win ? '다음 스테이지' : '이 스테이지 다시';
   game.next = last ? 1 : win ? game.stage + 1 : game.stage;
   game.nextHp = last || !win ? 100 : Math.min(100, Math.max(0, game.hp) + 30);
@@ -2588,7 +2661,7 @@ buildSkyClouds(20261130);
 updateCount();
 requestAnimationFrame(frame);
 
-$('#startMsg').innerHTML = '사람 세 배 크기의 모기 여인이 도시를 날아다닙니다.<br><b>60초 안에 모기를 모두 쓰러뜨리면</b> 다음 판, 모두 <b>10판</b>입니다.<br>판이 오를수록 모기가 빨라지고 마릿수가 늘어납니다. 찔리면 체력이 깎입니다.<br>칼 베기·찌르기·주먹·기 모아 쏘기 모두 통합니다.';
+$('#startMsg').innerHTML = '사람 세 배 크기의 모기 여인이 도시를 날아다닙니다.<br><b>60초 안에 모기를 모두 쓰러뜨리면</b> 다음 판, 모두 <b>10판</b>입니다.<br>판이 오를수록 모기가 빨라지고 마릿수가 늘어납니다. <b>3·6·9판엔 중간 보스, 10판엔 모기 여왕</b>이 나옵니다. 찔리면 체력이 깎입니다.<br>칼 베기·찌르기·주먹·기 모아 쏘기 모두 통합니다.';
 $('#startBtn').classList.remove('hidden');
 $('#startBtn').addEventListener('click', () => {
   ensureAudio(); started = true; startTime = performance.now();
