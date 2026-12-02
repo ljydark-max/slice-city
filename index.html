@@ -1198,7 +1198,7 @@ function killDecor(it, dir) {
   if (it.kind === 'tree') { burst(12, 4.6, DECOR_COL.leaf, 0.7); burst(3, 1.6, DECOR_COL.wood, 0.5); }
   else burst(5, 4, DECOR_COL.metal, 0.4);
 }
-function hitDecor(test, dir) { for (const it of DECOR.items) if (!it.dead && test(V(it.x, 3.5, it.z))) killDecor(it, dir); }
+function hitDecor(test, dir) { for (const it of DECOR.items) if (!it.dead && test(V(it.x, 3.5, it.z))) killDecor(it, dir); blastWakes(test, dir); }
 function restoreDecor() {
   for (const it of DECOR.items) if (it.dead) { it.dead = false; for (const [name, idx] of it.parts) { const m = DECOR.mesh[name]; m.setMatrixAt(idx, m.userData.base[idx]); m.instanceMatrix.needsUpdate = true; } }
 }
@@ -1261,11 +1261,36 @@ function spawnRingWake(H, r) {
     addPlate(c, Math.atan2(-out.z, out.x), 1, 2.6, 2 * Math.PI * (r + 1.4) / n + 0.4, 0.7, 2 + r * 0.15, 0.7, Math.random() * 0.05, groundColAt(c.x, c.z));
   }
 }
+// 이미 솟아 굳은 바닥 판이 공격 범위에 들면 떨어져 나가 날아간다
+function blastWakes(test, dir) {
+  const fd = flatDir(dir);
+  for (const w of wakes) {
+    if (w.fly || w.t < w.dur || !test(V(w.c.x, 1.2, w.c.z))) continue;
+    const perp = V(Math.cos(w.yaw), 0, -Math.sin(w.yaw)), out = perp.clone().multiplyScalar(w.side);
+    const p = w.c.clone().addScaledVector(perp, w.side * 0.7).setY(w.th / 2 + w.h * 0.5);
+    const q = new THREE.Quaternion().setFromAxisAngle(_yUp, w.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(_zAx, w.side * w.tilt));
+    w.fly = { p, q, t: 0, v: fd.clone().multiplyScalar(16 + Math.random() * 14).addScaledVector(out, 6 + Math.random() * 8).add(V(0, 9 + Math.random() * 9, 0)),
+      av: V((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10) };
+    for (let i = 0; i < 3; i++) spawnDebris(p.clone(), w.fly.v.clone().multiplyScalar(0.6 + Math.random() * 0.5).add(V((Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8)), 0.35, w.col);
+  }
+}
+const _wav = new THREE.Quaternion();
 function updateWakes(dt) {
   let n = 0;
+  for (let i = wakes.length - 1; i >= 0; i--) if (wakes[i].gone) wakes.splice(i, 1);
   for (const w of wakes) {
     w.t += dt;
     if (w.t < 0) continue;
+    if (w.fly) {                                     // 떨어져 나간 판: 날아가며 돌고, 땅에 닿으면 작아지며 사라진다
+      const f = w.fly; f.t += dt; f.v.y -= 22 * dt; f.p.addScaledVector(f.v, dt);
+      _wav.setFromEuler(new THREE.Euler(f.av.x * dt, f.av.y * dt, f.av.z * dt)); f.q.multiply(_wav);
+      if (f.p.y < w.th / 2) { f.p.y = w.th / 2; f.v.multiplyScalar(0.4); f.v.y = Math.abs(f.v.y) * 0.3; f.av.multiplyScalar(0.5); }
+      const k = Math.max(0, 1 - Math.max(0, f.t - 1.6) / 0.8);
+      if (k <= 0) { w.gone = true; continue; }
+      _m.compose(f.p, f.q, _ws.set(w.w * k, w.th * k, w.l * k));
+      wakeMesh.setMatrixAt(n, _m); wakeMesh.setColorAt(n, w.col); n++;
+      continue;
+    }
     const k = Math.min(1, w.t / w.dur), e = 1 - (1 - k) ** 3, bump = Math.sin(Math.PI * k);
     const y = w.th / 2 + w.h * (0.5 * e + 0.45 * bump);           // 한 번 크게 솟았다가 조금 가라앉아 남는다
     const ang = w.tilt * (e + 0.3 * bump);
@@ -1359,6 +1384,7 @@ function updateWaves(rdt) {
     w.mq ??= new Set();                            // 칼날이 지나가는 모기마다 적중
     hitAnyMosq(p => { const al = p.clone().sub(w.P).dot(w.fwd); return al > 0 && al <= w.dist + 3 && al > w.dist - 16 && Math.abs(w.N.dot(p) - w.c0) < 3.5; }, w.fh, w.mq);
     for (const j of w.decorJobs) if (!j.done && j.d <= w.dist) { j.done = true; killDecor(j.it, w.fh); }
+    blastWakes(q => { const al = q.clone().sub(w.P).dot(w.fwd); return al > 0.3 && al <= w.dist && al > w.dist - 25 && Math.abs(w.N.dot(q) - w.c0) < 6.5; }, w.fh);
     for (const j of w.fissures) if (!j.done && j.d <= w.dist) { j.done = true; fissureAt(j.p, j.ld, w.fh); }
     if (w.jobs.length) windPush(w);
     const fade = Math.max(0, Math.min(1, (w.end - w.dist) / 50));
@@ -2135,12 +2161,39 @@ new GLTFLoader().load('mosquito.glb', gl => {
   mosqModel = new THREE.Group(); mosqModel.add(root);
   for (const m of mqs) { scene.remove(m.mesh.g); const g = makeMosq(); g.g.position.copy(m.mesh.g.position); g.g.quaternion.copy(m.mesh.g.quaternion); g.g.visible = m.mesh.g.visible; m.mesh = g; }
 }, undefined, e => console.warn('모기 모델을 불러오지 못해 기본 모델을 씁니다', e));
+// 뼈대 없는 통짜 모델을 부위별로 움직인다(모델 좌표 기준, 키 약 1.9, 앞이 +z):
+// 날개 = 등 뒤(z<-0.1)에서 옆으로(|x|>0.2) 뻗은 얇은 판 → 등뼈 옆 경첩을 축으로 위아래·앞뒤로 퍼덕
+// 다리 = 치마 아래(y<-0.4) → 엉덩이를 축으로 앞뒤로 흔든다
+const MQ_GLSL = `
+uniform float uFlap; uniform float uLift; uniform float uLeg;
+mat3 mqRX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
+mat3 mqRY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
+mat3 mqRZ(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0., -s,c,0., 0.,0.,1.); }
+void mqPart(vec3 p, out mat3 R, out vec3 piv){
+  float ax = abs(p.x), sx = p.x < 0. ? -1. : 1.;
+  float ww = smoothstep(0.2, 0.38, ax) * (1. - smoothstep(-0.2, -0.08, p.z)) * smoothstep(-0.3, -0.12, p.y);
+  ww *= max(smoothstep(0.05, 0.16, p.y), smoothstep(0.46, 0.58, ax));
+  float lw = 1. - smoothstep(-0.56, -0.4, p.y);
+  R = mat3(1.); piv = vec3(0.);
+  if (ww > 0.001) { piv = vec3(sx * 0.1, 0.32, -0.16); R = mqRY(sx * uFlap * 0.55 * ww) * mqRZ(sx * (uFlap + uLift) * ww); }
+  else if (lw > 0.001) { piv = vec3(0., -0.34, 0.03); R = mqRX(uLeg * lw); }
+}`;
+function animateMosqMat(m, u) {
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + MQ_GLSL)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  mat3 mqR; vec3 mqP; mqPart(position, mqR, mqP); objectNormal = mqR * objectNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = mqP + mqR * (transformed - mqP);');
+  };
+  m.customProgramCacheKey = () => 'mosq-anim';
+}
 function makeMosq() {
   if (mosqModel) {
     const g = new THREE.Group(), inner = mosqModel.clone(true), mats = [];
-    inner.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(m => { const c = m.clone(); mats.push(c); return c; }); if (o.material.length === 1) o.material = o.material[0]; } });
+    const u = { uFlap: { value: 0 }, uLift: { value: 0 }, uLeg: { value: 0 } };
+    inner.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(m => { const c = m.clone(); mats.push(c); animateMosqMat(c, u); return c; }); if (o.material.length === 1) o.material = o.material[0]; } });
     g.add(inner); scene.add(g);
-    return { g, inner, wings: [], mats, shared: true };
+    return { g, inner, wings: [], mats, shared: true, u };
   }
   const g = new THREE.Group();
   const S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, ...o });
@@ -2324,7 +2377,12 @@ function updateMosq(dt, rdt) {
     if (mesh.wings.length) { const k = Math.sin(M.phase); mesh.wings[0].rotation.set(0, -0.5 - 0.45 * k, -0.15 * k); mesh.wings[1].rotation.set(0, 0.5 + 0.45 * k, 0.15 * k); }
     if (mesh.inner) {                                 // 통짜 모델: 날갯짓 대신 살랑살랑 떠다니는 흔들림과 날갯결 떨림
       const p = M.phase * 0.035; mesh.inner.position.y = 0.18 * Math.sin(p * 2); mesh.inner.rotation.z = 0.07 * Math.sin(p); mesh.inner.rotation.x = 0.05 * Math.sin(p * 1.3) + Math.min(0.35, M.vel.length() * 0.006);
-      mesh.inner.scale.x = 1 + 0.012 * Math.sin(M.phase);
+      if (mesh.u) {
+        const fl = M.phase * 0.4;                    // 초당 약 5번 퍼덕
+        mesh.u.uFlap.value = 0.6 * Math.sin(fl); mesh.u.uLift.value = 0.15;
+        const dive = M.state === 'dive' ? 1 : 0;      // 돌진할 땐 다리를 뒤로 모으고, 평소엔 천천히 번갈아 찬다
+        mesh.u.uLeg.value = 0.28 * Math.sin(M.phase * 0.045) - 0.35 * dive;
+      }
     }
     const f = M.flash > 0 ? 1 : 0;
     for (const m of mesh.mats) m.emissive.setRGB(0.9 * f, 0.1 * f, 0.1 * f);
