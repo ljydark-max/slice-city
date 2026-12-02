@@ -49,7 +49,8 @@ canvas{display:block}
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/+esm"
+  "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/+esm",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
 </head>
@@ -79,6 +80,7 @@ canvas{display:block}
 <script type="module">
 import * as THREE from 'three';
 import * as RAPIER_NS from 'rapier';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const RAPIER = (RAPIER_NS.default && RAPIER_NS.default.init) ? RAPIER_NS.default : RAPIER_NS;
 const $ = s => document.querySelector(s);
 
@@ -2123,7 +2125,23 @@ const mosqTex = (() => {
   const T = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
   return { stripe: T(stripe), wing: T(wing) };
 })();
+// Meshy로 만든 모기 여인 모델(mosquito.glb). 불러오기 전이나 실패하면 아래 도형 모델을 쓴다
+let mosqModel = null;
+new GLTFLoader().load('mosquito.glb', gl => {
+  const root = gl.scene, box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = 4.6 / size.y;                                 // 키 4.6m(사람 세 배)
+  root.scale.setScalar(k); root.position.set(-c.x * k, -c.y * k, -c.z * k);
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; for (const m of [].concat(o.material)) { if (!m.metalnessMap) m.metalness = 0; m.roughness = Math.max(m.roughness ?? 0.6, 0.45); } } });
+  mosqModel = new THREE.Group(); mosqModel.add(root);
+  for (const m of mqs) { scene.remove(m.mesh.g); const g = makeMosq(); g.g.position.copy(m.mesh.g.position); g.g.quaternion.copy(m.mesh.g.quaternion); g.g.visible = m.mesh.g.visible; m.mesh = g; }
+}, undefined, e => console.warn('모기 모델을 불러오지 못해 기본 모델을 씁니다', e));
 function makeMosq() {
+  if (mosqModel) {
+    const g = new THREE.Group(), inner = mosqModel.clone(true), mats = [];
+    inner.traverse(o => { if (o.isMesh) { o.material = [].concat(o.material).map(m => { const c = m.clone(); mats.push(c); return c; }); if (o.material.length === 1) o.material = o.material[0]; } });
+    g.add(inner); scene.add(g);
+    return { g, inner, wings: [], mats, shared: true };
+  }
   const g = new THREE.Group();
   const S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, ...o });
   const skinM = S(0xf6dccd, { roughness: 0.45 }), dressM = S(0x1e1a24, { roughness: 0.35, metalness: 0.15 }), skirtM = S(0xffffff, { map: mosqTex.stripe, roughness: 0.4 });
@@ -2211,7 +2229,7 @@ const stageInfo = n => {
   return { count, hp: [10, 6, 5, 4][count - 1], spd: 1 + 0.07 * (n - 1) };
 };
 const mqs = [];
-function clearMosqs() { for (const m of mqs) { scene.remove(m.mesh.g); m.mesh.g.traverse(o => o.geometry?.dispose()); } mqs.length = 0; }
+function clearMosqs() { for (const m of mqs) { scene.remove(m.mesh.g); if (!m.mesh.shared) m.mesh.g.traverse(o => o.geometry?.dispose()); } mqs.length = 0; }
 function spawnMosqs(n, hp) {
   clearMosqs();
   camera.getWorldDirection(_mf); _mf.y = 0; _mf.normalize();
@@ -2303,7 +2321,11 @@ function updateMosq(dt, rdt) {
     mesh.g.position.copy(M.pos);
     if (M.vel.lengthSq() > 0.25) { const h = M.vel.clone(); h.y *= 0.25; mesh.g.lookAt(M.pos.clone().add(h)); }
     M.phase += rdt * 75;
-    { const k = Math.sin(M.phase); mesh.wings[0].rotation.set(0, -0.5 - 0.45 * k, -0.15 * k); mesh.wings[1].rotation.set(0, 0.5 + 0.45 * k, 0.15 * k); }
+    if (mesh.wings.length) { const k = Math.sin(M.phase); mesh.wings[0].rotation.set(0, -0.5 - 0.45 * k, -0.15 * k); mesh.wings[1].rotation.set(0, 0.5 + 0.45 * k, 0.15 * k); }
+    if (mesh.inner) {                                 // 통짜 모델: 날갯짓 대신 살랑살랑 떠다니는 흔들림과 날갯결 떨림
+      const p = M.phase * 0.035; mesh.inner.position.y = 0.18 * Math.sin(p * 2); mesh.inner.rotation.z = 0.07 * Math.sin(p); mesh.inner.rotation.x = 0.05 * Math.sin(p * 1.3) + Math.min(0.35, M.vel.length() * 0.006);
+      mesh.inner.scale.x = 1 + 0.012 * Math.sin(M.phase);
+    }
     const f = M.flash > 0 ? 1 : 0;
     for (const m of mesh.mats) m.emissive.setRGB(0.9 * f, 0.1 * f, 0.1 * f);
   }
