@@ -47,6 +47,17 @@ canvas{display:block}
 #weapons button{font:inherit;font-weight:700;font-size:14px;border:0;border-radius:999px;padding:7px 14px;background:transparent;color:var(--ink);cursor:pointer}
 #weapons button.on{background:var(--accent);color:#fff}
 .cine #count{color:#fff;text-shadow:0 0 10px rgba(0,0,0,.6)}
+#warn{margin-top:4px;font-size:13px;font-weight:800;color:#fff;background:rgba(40,160,90,.85);border-radius:999px;padding:4px 12px;display:inline-block}
+#cross{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none}
+#cross::before,#cross::after{content:"";position:absolute;background:rgba(255,255,255,.95);box-shadow:0 0 3px rgba(0,0,0,.7)}
+#cross::before{left:8px;top:0;width:2px;height:18px}#cross::after{top:8px;left:0;height:2px;width:18px}
+#joy{position:fixed;left:max(22px,env(safe-area-inset-left,0px));bottom:max(22px,env(safe-area-inset-bottom,0px));width:124px;height:124px;border-radius:50%;
+  background:rgba(255,255,255,.25);border:2px solid rgba(255,255,255,.7);touch-action:none}
+#joyKnob{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:var(--shadow);pointer-events:none}
+#jumpBtn{position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:max(30px,env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.7);background:rgba(255,255,255,.3);color:#fff;font:inherit;font-weight:800;text-shadow:0 0 4px rgba(0,0,0,.6);touch-action:none}
+body.touchplay #help{bottom:170px}
+@media (max-width:560px){#hud{top:62px}#count{font-size:24px}#bossBox{top:128px}#pop{top:110px}#warn{white-space:nowrap;font-size:12px}}
 .cine #countLabel{color:#c3c8d0;text-shadow:none}
 </style>
 <script type="importmap">
@@ -59,7 +70,10 @@ canvas{display:block}
 </head>
 <body>
 <canvas id="fx"></canvas>
-<div id="hud"><div id="count">0 / 10</div><div id="countLabel">모기 적중 · 남은 시간 60초</div></div>
+<div id="hud"><div id="count">건물 0 / 6</div><div id="countLabel">스테이지 1/10</div><div id="warn" class="hidden"></div></div>
+<div id="cross" class="hidden"></div>
+<div id="joy" class="hidden"><div id="joyKnob"></div></div>
+<button id="jumpBtn" class="hidden">점프</button>
 <div id="bossBox" class="hidden"><div id="bossName"></div><div id="bossBar"><div id="bossFill"></div></div></div>
 <div id="hpBox"><div id="hpLabel">체력 <span id="hpNum">100</span></div><div id="hpBar"><div id="hpFill"></div></div></div>
 <div id="pop">+1</div>
@@ -343,6 +357,7 @@ const pieces = new Set();
 const MAX_PIECES = 1800;
 
 const DEF_STY = [0, 1, 1, 0];
+const spawnPieceRaw = o => spawnPiece(o);
 function spawnPiece({ faces, origin, quat, linvel, angvel, bid, sleep, crown = false, gen = 0, off = V(0, 0, 0), sty = DEF_STY, fixed = false }) {
   const uv = uniqueVerts(faces);
   if (uv.length < 4) return null;
@@ -678,7 +693,8 @@ function buildCity(seed) {
       const hx = lhx * (0.84 + rng() * 0.14), hz = lhz * (0.84 + rng() * 0.14);
       const type = landmark || floors >= 16 ? (rng() < 0.7 ? 'office' : 'apt') : (rng() < 0.3 ? 'office' : 'apt');
       const S = STYLES[type], wall = pick(S.walls), roof = pick(S.roof);
-      const bid = id++, origin = V(bx + dx, 0, bz + dz), quat = new THREE.Quaternion();
+      const bid = id++, origin = V(bx + dx, 0, bz + dz), quat = new THREE.Quaternion(), specs = [];
+      const spawnPiece = o => { specs.push(o); return spawnPieceRaw(o); };   // 모기가 다시 세울 수 있게 처음 모습을 기록
       const podium = floors >= 14 && rng() < 0.75 ? 3 + Math.floor(rng() * 3) : 0;
       const chunk = Math.max(floors <= 8 ? 2 : 1, Math.ceil(floors / 6));   // 여러 층을 한 조각으로(건물당 최대 6조각)
       let fx = hx, fz = hz, f = 0;
@@ -695,7 +711,7 @@ function buildCity(seed) {
       spawnPiece({ faces: boxFaces(ox, top + slab * 2 + bh, oz, bxs, bh, bzs, roof, 1), origin, quat, bid, sleep: true, fixed: true, sty });
       let top0 = 0;
       for (const pc of pieces) if (pc.bid === bid) top0 = Math.max(top0, pc.mesh.position.y);
-      buildings.push({ id: bid, top0, cx: origin.x, cz: origin.z, done: false });
+      buildings.push({ id: bid, top0, cx: origin.x, cz: origin.z, done: false, specs, hx: fx > hx ? fx : hx, hz: fz > hz ? fz : hz, H: top + slab * 2 + bh * 2 });
     }
   }
   // 길가에 주차된 차(칠 수 있는 물리 조각)
@@ -755,9 +771,12 @@ const fistGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color
 fistGlow.position.set(0, 0, -0.06); fistPivot.add(fistGlow);
 let weapon = 'sword', fistAnim = null, charge = 0, fistHold = null, hum = null;
 function updateHelp() {
-  const move = isTouch ? '<b>두 손가락</b> 시점 회전' : '<b>우클릭/⌥+드래그·방향키</b> 시점 · <b>WASD</b> 걷기 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>R</b> 새 도시';
+  const lk = document.pointerLockElement != null;
+  const move = isTouch ? '<b>왼쪽 원</b> 이동·방향 · <b>두 손가락</b> 시점'
+    : lk ? '<b>마우스</b> 시점 · <b>WASD</b> 이동 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>우클릭·휠·Q</b> 무기 바꾸기 · <b>Esc</b> 마우스 풀기'
+    : '<b>화면 클릭</b> 마우스로 시점 잡기 · <b>WASD</b> 이동 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>Q</b> 무기 바꾸기';
   $('#help').innerHTML = (weapon === 'sword'
-    ? '<b>드래그</b> 베기 · <b>클릭</b> 찌르기 · '
+    ? (lk ? '<b>누른 채 끌기</b> 베기 · <b>클릭</b> 찌르기 · ' : '<b>드래그</b> 베기 · <b>클릭</b> 찌르기 · ')
     : '<b>클릭</b> 때리기 · <b>꾹 누르기</b> 기 모으기, 떼면 발사 · ') + move;
 }
 function setWeapon(w) {
@@ -1891,8 +1910,31 @@ const pointers = new Map();
 let mode = null, A = null, Bcur = null;
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+// PC: 화면을 한 번 누르면 마우스가 잡혀 FPS처럼 움직인다. 왼쪽 버튼을 누른 채 끌면 화면 가운데서 베기, 짧게 누르면 찌르기
+const locked = () => document.pointerLockElement === canvas, CEN = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+let lockErr = 0;
+function tryLock() {
+  if (isTouch || lockErr >= 2 || !canvas.requestPointerLock) return false;
+  try { const r = canvas.requestPointerLock(); r?.catch?.(() => {}); } catch { return false; }
+  return true;
+}
+document.addEventListener('pointerlockerror', () => { lockErr++; });
+document.addEventListener('pointerlockchange', () => {
+  $('#cross').classList.toggle('hidden', !locked());
+  if (locked()) lockErr = 0; else { mode = null; A = null; if (fistHold) { fistHold = null; charge = 0; stopHum(); } }
+  updateHelp();
+});
+canvas.addEventListener('wheel', e => { if (game.on) setWeapon(weapon === 'sword' ? 'fist' : 'sword'); }, { passive: true });
 canvas.addEventListener('pointerdown', e => {
   e.preventDefault(); ensureAudio();
+  if (locked()) {
+    if (e.button === 2) { setWeapon(weapon === 'sword' ? 'fist' : 'sword'); return; }
+    if (e.button !== 0) return;
+    const c = CEN();
+    if (weapon === 'fist') { mode = 'fist'; fistHold = { t0: performance.now(), ...c }; return; }
+    mode = 'slice'; A = c; Bcur = { ...c }; return;
+  }
+  if (!isTouch && game.on && e.button === 0 && !e.altKey && tryLock()) return;
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size >= 2) { mode = 'look'; A = null; return; }
@@ -1901,6 +1943,12 @@ canvas.addEventListener('pointerdown', e => {
   mode = 'slice'; A = { x: e.clientX, y: e.clientY }; Bcur = { ...A };
 });
 canvas.addEventListener('pointermove', e => {
+  if (locked()) {
+    const dx = e.movementX || 0, dy = e.movementY || 0;
+    if (mode === 'slice' && A) Bcur = { x: Math.max(0, Math.min(innerWidth, Bcur.x + dx * 1.4)), y: Math.max(0, Math.min(innerHeight, Bcur.y + dy * 1.4)) };
+    else { yaw -= dx * 0.0022; pitch = Math.max(-1.45, Math.min(1.2, pitch - dy * 0.0022)); }
+    return;
+  }
   const p = pointers.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
   p.x = e.clientX; p.y = e.clientY;
@@ -1912,6 +1960,7 @@ canvas.addEventListener('pointermove', e => {
 });
 function endPointer(e) {
   pointers.delete(e.pointerId);
+  if (locked() && e.button !== 0) return;
   if (mode === 'slice' && A && e.type === 'pointerup') { if (Math.hypot(Bcur.x - A.x, Bcur.y - A.y) > 25) doSlice(A, Bcur); else stab(A); }
   if (mode === 'slice') A = null;
   if (mode === 'fist' && fistHold) {
@@ -1935,9 +1984,25 @@ for (const b of document.querySelectorAll('#weapons button')) b.addEventListener
 updateHelp();
 addEventListener('blur', () => keys.clear());
 
+// 휴대폰: 왼쪽 원(조이스틱) 위아래로 앞뒤 이동, 좌우로 방향 돌리기. 오른쪽 아래 점프 버튼
+const joy = { x: 0, y: 0, id: null };
+{
+  const pad = $('#joy'), knob = $('#joyKnob');
+  const setK = (x, y) => { joy.x = x; joy.y = y; knob.style.transform = `translate(${x * 36}px,${y * 36}px)`; };
+  const mv = e => { const r = pad.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } setK(x, y); };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); ensureAudio(); joy.id = e.pointerId; pad.setPointerCapture(e.pointerId); mv(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === joy.id) mv(e); });
+  const up = e => { if (e.pointerId === joy.id) { joy.id = null; setK(0, 0); } };
+  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  const jb = $('#jumpBtn');
+  jb.addEventListener('pointerdown', e => { e.preventDefault(); keys.add('Space'); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) jb.addEventListener(ev, () => keys.delete('Space'));
+}
 function updateMove(dt) {
-  const run = keys.has('ShiftLeft') || keys.has('ShiftRight'), sp = (run ? 16 : 7) * dt;
+  const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(joy.x, joy.y) > 0.92, sp = (run ? 16 : 7) * dt;
   const f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), r = V(Math.cos(yaw), 0, -Math.sin(yaw));
+  if (joy.y) camPos.addScaledVector(f, -joy.y * sp);
+  if (Math.abs(joy.x) > 0.15) yaw -= (joy.x - Math.sign(joy.x) * 0.15) * 2.4 * dt;
   if (keys.has('KeyW')) camPos.addScaledVector(f, sp);
   if (keys.has('KeyS')) camPos.addScaledVector(f, -sp);
   if (keys.has('KeyD')) camPos.addScaledVector(r, sp);
@@ -2370,12 +2435,76 @@ const ROSTER = [
 ];
 const stageInfo = n => {
   const list = ROSTER[n - 1].map(([kind, hp, boss]) => ({ kind, hp, boss: boss || 0, scale: boss === 2 ? 1.7 : boss ? 1.4 : 1 }));
-  return { list, count: list.length, total: list.reduce((a, m) => a + m.hp, 0), boss: list.find(m => m.boss), spd: 1 + 0.07 * (n - 1) };
+  return { list, count: list.length, total: list.reduce((a, m) => a + m.hp, 0), boss: list.find(m => m.boss), spd: 1 + 0.07 * (n - 1), bld: Math.min(24, 6 + 2 * (n - 1)) };
 };
 const preloadStage = n => { if (n >= 1 && n <= STAGES) for (const m of ROSTER[n - 1]) loadRig(m[0]); };
 preloadStage(1); preloadStage(2);
 const mqs = [];
-function clearMosqs() { for (const m of mqs) { scene.remove(m.mesh.g); if (!m.mesh.shared) m.mesh.g.traverse(o => o.geometry?.dispose()); } mqs.length = 0; }
+// 목표 건물: 판마다 가까운 건물 몇 채를 모두 부수면 클리어. 모기는 부서진 목표 건물을 다시 세운다
+const REBUILD_T = 6;
+let targets = [];
+const markMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 }), markBuildMat = new THREE.MeshBasicMaterial({ color: 0x2fd27a });
+const ghostMat = new THREE.MeshBasicMaterial({ color: 0x41e38a, transparent: true, opacity: 0.42, depthWrite: false, depthTest: false });   // 다른 건물 너머로도 보이게
+const markGeo = new THREE.ConeGeometry(2.4, 5, 4), ghostGeo = new THREE.BoxGeometry(1, 1, 1);
+const beamMat = new THREE.LineBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.9 });
+function clearTargets() {
+  for (const b of targets) for (const o of [b.mark, b.ghost, b.beam]) if (o) { scene.remove(o); if (o === b.beam) o.geometry.dispose(); }
+  targets = [];
+}
+function pickTargets(n) {
+  clearTargets();
+  targets = buildings.filter(b => !b.done).sort((a, b) => Math.hypot(a.cx - camPos.x, a.cz - camPos.z) - Math.hypot(b.cx - camPos.x, b.cz - camPos.z)).slice(0, n);
+  for (const b of targets) {
+    b.target = true; b.prog = 0; b.builder = null;
+    b.mark = new THREE.Mesh(markGeo, markMat); b.mark.rotation.x = Math.PI; scene.add(b.mark);
+    b.ghost = new THREE.Mesh(ghostGeo, ghostMat); b.ghost.visible = false; scene.add(b.ghost);
+    b.beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 1, 0)]), beamMat); b.beam.visible = false; b.beam.frustumCulled = false; scene.add(b.beam);
+  }
+}
+const targetsDone = () => targets.filter(b => b.done).length;
+function pickRebuild(M) {
+  let best = null, bd = 1e9;
+  for (const b of targets) if (b.done && !b.builder) { const d = Math.hypot(b.cx - M.pos.x, b.cz - M.pos.z); if (d < bd) { bd = d; best = b; } }
+  return best;
+}
+function startBuild(M, b) {
+  M.state = 'goBuild'; M.bld = b; b.builder = M; b.prog = 0;
+  const dx = camPos.x - b.cx, dz = camPos.z - b.cz, l = Math.hypot(dx, dz) || 1, r = Math.max(b.hx, b.hz) + 7;   // 내 쪽 옆면에 붙는다
+  M.bpt.set(b.cx + dx / l * r, Math.min(b.top0 * 0.5 + 5, 26), b.cz + dz / l * r);
+  warn(`${M.name}이(가) 건물을 다시 세우려 한다!`, 2);
+}
+function stopBuild(M) {
+  const b = M.bld; M.bld = null;
+  if (b) { b.builder = null; b.prog = 0; }
+  if (M.state === 'goBuild' || M.state === 'build') M.state = 'roam';
+  M.buildT = (5 + Math.random() * 4) / stageInfo(game.stage).spd;
+}
+function restoreBuilding(b) {
+  for (const pc of [...pieces]) if (pc.bid === b.id) removePiece(pc);
+  for (const o of b.specs) spawnPiece(o);
+  b.done = false; destroyed = Math.max(0, destroyed - 1);
+  warn('건물이 다시 세워졌다!', 1.6); crumbleSfx(6); updateCount();
+}
+function updateTargets(dt) {
+  const t = gameClock;
+  for (const b of targets) {
+    const building = !!b.builder && b.done;
+    b.mark.visible = game.on && (!b.done || building);
+    b.mark.material = building ? markBuildMat : markMat;
+    b.mark.position.set(b.cx, b.top0 + 9 + Math.sin(t * 3 + b.id) * 1.2, b.cz); b.mark.rotation.y = t * 1.5;
+    b.ghost.visible = building && b.prog > 0;
+    if (b.ghost.visible) {
+      const h = Math.max(0.5, b.H * b.prog);
+      b.ghost.scale.set(b.hx * 2 + 0.6, h, b.hz * 2 + 0.6); b.ghost.position.set(b.cx, h / 2, b.cz);
+      ghostMat.opacity = 0.42 + 0.15 * Math.sin(t * 10);
+    }
+    b.beam.visible = building && b.builder.state === 'build';
+    if (b.beam.visible) { const P = b.beam.geometry.attributes.position; const M = b.builder.pos; P.setXYZ(0, M.x, M.y, M.z); P.setXYZ(1, b.cx, Math.max(1, b.H * b.prog), b.cz); P.needsUpdate = true; }
+  }
+}
+let warnT = 0;
+function warn(msg, sec) { const el = $('#warn'); el.textContent = msg; el.classList.remove('hidden'); warnT = sec; }
+function clearMosqs() { for (const m of mqs) { if (m.bld) stopBuild(m); scene.remove(m.mesh.g); if (!m.mesh.shared) m.mesh.g.traverse(o => o.geometry?.dispose()); } mqs.length = 0; }
 function spawnMosqs(list) {
   clearMosqs();
   camera.getWorldDirection(_mf); _mf.y = 0; _mf.normalize();
@@ -2384,7 +2513,7 @@ function spawnMosqs(list) {
     const d = _mf.clone().applyAxisAngle(_yUp, (i - (n - 1) / 2) * 0.6);
     mqs.push({ mesh: makeMosq(s.kind, s.scale), kind: s.kind, scale: s.scale, boss: s.boss, maxHp: s.hp, name: MODEL_NAME[s.kind],
       pos: V(camPos.x + d.x * 55, 12 + i * 3, camPos.z + d.z * 55), vel: V(0, 0, 0), state: 'roam', wp: V(0, 10, 0), wpT: 0,
-      diveT: 3.5 + i * 1.3, t2: 0, inv: 0, flash: 0, phase: Math.random() * 6, hp: s.hp, dead: false, deadT: 0, spin: V(0, 0, 0), dv: 0 });
+      diveT: 3.5 + i * 1.3, buildT: 4 + i * 2.5, bld: null, bpt: V(0, 0, 0), t2: 0, inv: 0, flash: 0, phase: Math.random() * 6, hp: s.hp, dead: false, deadT: 0, spin: V(0, 0, 0), dv: 0 });
   });
 }
 const liveMosqs = () => mqs.filter(m => !m.dead);
@@ -2411,6 +2540,7 @@ function bite(M) {
 const BLOOD = new THREE.Color(0x7a1010);
 function hitMosq(M, dir) {
   if (!game.on || M.dead || M.inv > 0) return false;
+  if (M.bld) { stopBuild(M); warn(`${M.name}의 재건을 막았다!`, 1.2); }
   M.inv = 0.35; M.flash = 0.25; M.hp--; game.hits++; pop(1);
   M.state = 'stagger'; M.t2 = 0.6; M.diveT = Math.max(M.diveT, 1.6);
   M.vel.copy(dir).setY(0).normalize().multiplyScalar(22).add(V(0, 7, 0));
@@ -2422,7 +2552,7 @@ function hitMosq(M, dir) {
   if (M.hp <= 0) {                                 // 쓰러뜨림: 빙글 돌며 떨어진다
     M.dead = true; M.deadT = 0; M.vel.y = 4; M.spin.set(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3);
     if (slowHold < 0.8) { slowTotal = slowHold = 0.8; timeScale = 0.3; }
-    if (!liveMosqs().length) endGame(true);
+    if (!liveMosqs().length) warn('모기를 모두 쓰러뜨렸다! 남은 건물을 부숴라', 2.5);
   }
   updateCount();
   return true;
@@ -2454,7 +2584,14 @@ function updateMosq(dt, rdt) {
           M.wp.set(cam.x + d.x * dist, 3 + Math.random() * 16, cam.z + d.z * dist); M.wpT = (0.35 + Math.random() * 0.6) / sp;
         }
         steerTo(M, M.wp, 44 * sp, 5 * sp, dt);
-        M.diveT -= dt; if (M.diveT <= 0) M.state = 'dive';
+        M.diveT -= dt; M.buildT -= dt;
+        if (M.diveT <= 0) M.state = 'dive';
+        else if (M.buildT <= 0) { const b = pickRebuild(M); if (b) startBuild(M, b); else M.buildT = 1.5; }
+      } else if (M.state === 'goBuild' || M.state === 'build') {   // 부서진 목표 건물 옆에 붙어 다시 세운다
+        const b = M.bld;
+        if (!b || !b.done) stopBuild(M);
+        else if (M.state === 'goBuild') { steerTo(M, M.bpt, 52 * sp, 4, dt); if (M.pos.distanceTo(M.bpt) < 7) M.state = 'build'; }
+        else { steerTo(M, M.bpt, 5, 3, dt); b.prog += dt * sp / REBUILD_T; if (b.prog >= 1) { restoreBuilding(b); stopBuild(M); } }
       } else if (M.state === 'dive') {
         steerTo(M, cam.clone().add(V(0, -0.6, 0)), 58 * sp, 8, dt);
         if (M.pos.distanceTo(cam) < 3.3) bite(M);
@@ -2465,7 +2602,7 @@ function updateMosq(dt, rdt) {
     }
     M.pos.addScaledVector(M.vel, dt);
     if (M.pos.y < 2.5) { M.pos.y = 2.5; M.vel.y = Math.abs(M.vel.y); }
-    const far = M.pos.distanceTo(cam); if (far > 95) M.pos.lerp(cam, 1 - 95 / far);
+    const far = M.pos.distanceTo(cam); if (far > 95 && !M.bld) M.pos.lerp(cam, 1 - 95 / far);
     mesh.g.position.copy(M.pos);
     if (M.vel.lengthSq() > 0.25) { const h = M.vel.clone(); h.y *= 0.25; mesh.g.lookAt(M.pos.clone().add(h)); }
     M.phase += rdt * 75;
@@ -2513,12 +2650,13 @@ function stopBuzz() {
 
 /* ---------- 진행 판정 ---------- */
 let destroyed = 0, started = false, startTime = 0, checkTimer = 0, won = false;
-const LIMIT = 60;
+const LIMIT = 90;
 const game = { on: false, time: LIMIT, hits: 0, hp: 100, over: false, stage: 1, next: 1, nextHp: 100, total: 10 };
 let hurt = 0;
 function updateCount() {
-  $('#count').textContent = `${game.hits} / ${game.total}`;
-  $('#countLabel').textContent = `스테이지 ${game.stage}/${STAGES} · 모기 ${liveMosqs().length}마리 · ${Math.ceil(game.time)}초`;
+  const nb = targets.length || stageInfo(game.stage).bld, nBuild = targets.filter(b => b.builder && b.done).length;
+  $('#count').textContent = `건물 ${targetsDone()} / ${nb}`;
+  $('#countLabel').textContent = `스테이지 ${game.stage}/${STAGES} · 모기 ${liveMosqs().length}마리 · ${Math.ceil(game.time)}초` + (nBuild ? ` · 재건 중 ${nBuild}채` : '');
   $('#hpFill').style.width = Math.max(0, game.hp) + '%'; $('#hpNum').textContent = Math.max(0, Math.round(game.hp));
   const B = game.on && mqs.find(m => m.boss && !m.dead);
   $('#bossBox').classList.toggle('hidden', !B);
@@ -2527,15 +2665,17 @@ function updateCount() {
 function startRound() {
   const st = stageInfo(game.stage);
   game.on = true; game.over = false; game.time = LIMIT; game.hits = 0; game.hp = game.nextHp; game.total = st.total; hurt = 0;
-  spawnMosqs(st.list); preloadStage(game.stage + 1); startBuzz(); updateCount();
+  pickTargets(st.bld); spawnMosqs(st.list); preloadStage(game.stage + 1); startBuzz(); updateCount();
+  warn(`빨간 표시 건물 ${st.bld}채를 모두 부숴라!`, 2.5);
 }
 function endGame(win) {
   if (game.over) return;
-  game.over = true; game.on = false; stopBuzz();
+  game.over = true; game.on = false; stopBuzz(); for (const m of mqs) if (m.bld) stopBuild(m);
+  if (document.pointerLockElement) document.exitPointerLock();
   const last = win && game.stage >= STAGES;
-  $('#winTitle').textContent = last ? '모기 모두 퇴치!' : win ? `스테이지 ${game.stage} 클리어` : game.hp <= 0 ? '쓰러졌다…' : '시간 초과';
-  $('#winMsg').textContent = `스테이지 ${game.stage}/${STAGES} · 적중 ${game.hits} / ${game.total} · 남은 체력 ${Math.max(0, Math.round(game.hp))} · ${(LIMIT - game.time).toFixed(1)}초` +
-    (win && !last ? (() => { const nx = stageInfo(game.stage + 1); return `\n다음 판: 모기 ${nx.count}마리${nx.boss ? ` · ${nx.boss.boss === 2 ? '최종' : '중간'} 보스 ${MODEL_NAME[nx.boss.kind]}` : ''} · 더 빠르게 · 체력 30 회복`; })() : '');
+  $('#winTitle').textContent = last ? '도시를 모두 부쉈다!' : win ? `스테이지 ${game.stage} 클리어` : game.hp <= 0 ? '쓰러졌다…' : '시간 초과';
+  $('#winMsg').textContent = `스테이지 ${game.stage}/${STAGES} · 건물 ${targetsDone()} / ${targets.length} · 모기 처치 ${mqs.filter(m => m.dead).length} / ${mqs.length} · 남은 체력 ${Math.max(0, Math.round(game.hp))} · ${(LIMIT - game.time).toFixed(1)}초` +
+    (win && !last ? (() => { const nx = stageInfo(game.stage + 1); return `\n다음 판: 건물 ${nx.bld}채 · 모기 ${nx.count}마리${nx.boss ? ` · ${nx.boss.boss === 2 ? '최종' : '중간'} 보스 ${MODEL_NAME[nx.boss.kind]}` : ''} · 더 빠르게 · 체력 30 회복`; })() : '');
   $('#againBtn').textContent = last ? '처음부터' : win ? '다음 스테이지' : '이 스테이지 다시';
   game.next = last ? 1 : win ? game.stage + 1 : game.stage;
   game.nextHp = last || !win ? 100 : Math.min(100, Math.max(0, game.hp) + 30);
@@ -2560,10 +2700,11 @@ function checkBuildings() {
     if (b.done || standing.has(b.id)) continue;
     b.done = true; newly++;
   }
-  if (newly) destroyed += newly;   // 건물 부수기는 연출일 뿐, 승패와 상관없다
+  if (newly) { destroyed += newly; updateCount(); }
+  if (game.on && targets.length && targets.every(b => b.done)) endGame(true);   // 목표 건물을 모두 부수면 클리어
 }
 function resetGame() {
-  clearCity();
+  clearTargets(); clearMosqs(); clearCity();
   debris.length = 0; for (const d of dust) d.sp.visible = false; clearWaves(); clearClouds(); shots.length = 0; for (const k of kiWaves) removeKi(k); kiWaves.length = 0;
   bursts.length = 0; chargeParts.length = 0; hitStop = 0; slowHold = 0; timeScale = 1;
   buildCity((Math.random() * 1e9) | 0);
@@ -2615,6 +2756,8 @@ function frame(now) {
   updateWakes(hitStop > 0 ? 0 : rdt * Math.max(ts, 0.5));
   updateMosq(hitStop > 0 ? 0 : rdt * Math.max(ts, 0.4), rdt);
   if (game.on) { game.time -= rdt; if (game.time <= 0) { game.time = 0; endGame(false); } updateCount(); }
+  updateTargets(rdt);
+  if (warnT > 0) { warnT -= rdt; if (warnT <= 0) $('#warn').classList.add('hidden'); }
   updateClouds(hitStop > 0 ? 0 : rdt);
   updateSky(rdt);
   updateCharge();
@@ -2685,14 +2828,16 @@ buildSkyClouds(20261130);
 updateCount();
 requestAnimationFrame(frame);
 
-$('#startMsg').innerHTML = '사람 세 배 크기의 모기 여인이 도시를 날아다닙니다.<br><b>60초 안에 모기를 모두 쓰러뜨리면</b> 다음 판, 모두 <b>10판</b>입니다.<br>판이 오를수록 모기가 빨라지고 마릿수가 늘어납니다. <b>3·6·9판엔 중간 보스(9판은 거대 모기 괴물), 10판엔 모기 여왕</b>이 나옵니다. 찔리면 체력이 깎입니다.<br>칼 베기·찌르기·주먹·기 모아 쏘기 모두 통합니다.';
+$('#startMsg').innerHTML = '<b>빨간 표시가 뜬 건물을 90초 안에 모두 부수면</b> 다음 판, 모두 <b>10판</b>입니다.<br>모기 여인들이 부서진 건물을 <b>다시 세웁니다</b>. 초록 빛이 보이면 달려가 모기를 때려 막으세요. 모기를 쓰러뜨리면 더는 못 세웁니다.<br>판이 오를수록 건물과 모기가 늘고 빨라집니다. <b>3·6·9판엔 중간 보스(9판은 거대 모기 괴물), 10판엔 모기 여왕</b>이 나옵니다. 찔리면 체력이 깎입니다.<br>칼 베기·찌르기·주먹·기 모아 쏘기 모두 통합니다.';
 $('#startBtn').classList.remove('hidden');
 $('#startBtn').addEventListener('click', () => {
   ensureAudio(); started = true; startTime = performance.now();
   $('#start').classList.add('hidden');
+  if (isTouch) { $('#joy').classList.remove('hidden'); $('#jumpBtn').classList.remove('hidden'); document.body.classList.add('touchplay'); }
+  else tryLock();
   startRound();
 });
-$('#againBtn').addEventListener('click', () => { ensureAudio(); game.stage = game.next; resetGame(); });
+$('#againBtn').addEventListener('click', () => { ensureAudio(); game.stage = game.next; resetGame(); tryLock(); });
 window.__game = { pieces, doSlice, get buildings() { return buildings; }, get destroyed() { return destroyed; } };
 </script>
 </body>
