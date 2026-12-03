@@ -101,6 +101,7 @@ body.touchplay #help{bottom:170px}
       <button id="startBtn" data-mode="stage">스테이지 모드 (10판)</button>
       <button data-mode="ta" data-len="60">타임어택 1분 · 랭킹</button>
       <button data-mode="ta" data-len="120">타임어택 2분 · 랭킹</button>
+      <button id="tossRankBtn2" class="sub hidden">토스 전체 랭킹</button>
     </div>
   </div>
 </div>
@@ -108,8 +109,15 @@ body.touchplay #help{bottom:170px}
   <div class="card">
     <h1 id="winTitle">모기 퇴치!</h1>
     <p id="winMsg" style="white-space:pre-line"></p>
-    <div id="rankBox" class="hidden"><label>이름<input id="rankName" maxlength="10" placeholder="나"></label><ol id="rankList"></ol></div>
+    <div id="rankBox" class="hidden"><label>이름<input id="rankName" maxlength="10" placeholder="나"></label><ol id="rankList"></ol><button id="tossRankBtn" class="sub hidden" style="margin-top:10px;width:100%">토스 전체 랭킹 보기</button></div>
     <div class="row"><button id="againBtn">다시 하기</button><button id="menuBtn" class="sub">처음 화면</button></div>
+  </div>
+</div>
+<div id="exitAsk" class="overlay hidden">
+  <div class="card">
+    <h1>게임을 끝낼까요?</h1>
+    <p>Slice City를 닫습니다.</p>
+    <div class="row"><button id="exitYes">끝내기</button><button id="exitNo" class="sub">계속하기</button></div>
   </div>
 </div>
 <div id="pause" class="overlay hidden">
@@ -2967,6 +2975,19 @@ addEventListener('popstate', () => {                                            
 });
 addEventListener('keydown', e => { if (e.code === 'KeyP' || (e.code === 'Escape' && !locked())) { paused ? resumeGame() : pauseGame(); } });
 setSound(soundOn);
+const openTossRank = () => { pauseGame(); TOSS()?.open?.().catch?.(() => {}); };
+for (const id of ['#tossRankBtn', '#tossRankBtn2']) $(id).addEventListener('click', openTossRank);
+function syncToss() { const on = !!TOSS()?.available; $('#tossRankBtn').classList.toggle('hidden', !on); $('#tossRankBtn2').classList.toggle('hidden', !on); }
+syncToss(); addEventListener('slicetoss', syncToss);
+$('#exitYes').addEventListener('click', () => { $('#exitAsk').classList.add('hidden'); TOSS()?.close?.(); });
+$('#exitNo').addEventListener('click', () => $('#exitAsk').classList.add('hidden'));
+// 토스 뒤로 가기: 게임 중이면 일시정지 후 그만두기 확인, 결과 화면이면 처음 화면, 처음 화면이면 끝내기 확인
+window.SliceGame = { back() {
+  if (!$('#exitAsk').classList.contains('hidden')) { $('#exitAsk').classList.add('hidden'); return true; }
+  if (game.on) { if (!paused) pauseGame(); $('#quitBtn').click(); return true; }
+  if (!$('#win').classList.contains('hidden')) { toMenu(); return true; }
+  $('#exitAsk').classList.remove('hidden'); return true;
+} };
 $('#againBtn').addEventListener('click', () => { ensureAudio(); if (game.mode === 'stage') game.stage = game.next; resetGame(); tryLock(); });
 window.__game = { pieces, doSlice, get buildings() { return buildings; }, get destroyed() { return destroyed; } };
 </script>

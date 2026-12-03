@@ -1,0 +1,20 @@
+{
+  "name": "slice-city-toss",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare-game": "node scripts/prepare.mjs",
+    "dev": "npm run prepare-game && vite",
+    "vite-build": "npm run prepare-game && vite build",
+    "build": "npm run prepare-game && vite build && ait build",
+    "deploy": "ait deploy"
+  },
+  "dependencies": {
+    "@apps-in-toss/web-framework": "3.10.0",
+    "@dimforge/rapier3d-compat": "0.14.0",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.5"
+  }
+}
