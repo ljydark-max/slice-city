@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Slice City</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=East+Sea+Dokdo&display=swap">
@@ -20,12 +20,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block}
 #fx{position:fixed;inset:0;pointer-events:none}
-#hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+#hud{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
 #count{font-size:30px;font-weight:800;letter-spacing:.06em;color:#2a2d33;text-shadow:0 1px 0 #fff,0 0 12px rgba(255,255,255,.9)}
 #countLabel{font-size:12px;color:#5d636e;margin-top:2px;text-shadow:0 0 8px #fff}
 #pop{position:fixed;top:64px;left:50%;transform:translateX(-50%);font-weight:800;color:var(--accent);
   font-size:20px;opacity:0;transition:opacity .2s;pointer-events:none;text-shadow:0 0 10px #fff}
-#help{position:fixed;left:16px;bottom:16px;max-width:calc(100vw - 32px);background:var(--panel);color:var(--ink);
+#help{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));max-width:calc(100vw - 32px);background:var(--panel);color:var(--ink);
   border-radius:12px;padding:10px 14px;font-size:13px;line-height:1.6;box-shadow:var(--shadow);backdrop-filter:blur(6px)}
 #help b{color:var(--accent)}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(238,240,242,.55);backdrop-filter:blur(3px)}
@@ -36,14 +36,14 @@ canvas{display:block}
 .card button{font:inherit;font-weight:700;font-size:16px;border:0;border-radius:999px;padding:12px 28px;
   background:var(--accent);color:#fff;cursor:pointer}
 .hidden{display:none!important}
-#hpBox{position:fixed;top:14px;left:16px;width:min(200px,40vw);background:var(--panel);border-radius:12px;padding:8px 12px;box-shadow:var(--shadow);pointer-events:none}
+#hpBox{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));width:min(200px,40vw);background:var(--panel);border-radius:12px;padding:8px 12px;box-shadow:var(--shadow);pointer-events:none}
 #hpLabel{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:5px;font-variant-numeric:tabular-nums}
 #hpBar{height:10px;border-radius:999px;background:rgba(120,120,130,.25);overflow:hidden}
 #bossBox{position:fixed;top:78px;left:50%;transform:translateX(-50%);width:min(340px,72vw);text-align:center;pointer-events:none;font-weight:700;font-size:13px;color:#fff;background:rgba(24,12,22,.62);border-radius:12px;padding:6px 12px 8px}
 #bossBar{height:9px;margin-top:4px;border-radius:999px;background:rgba(0,0,0,.35);overflow:hidden;border:1px solid rgba(255,255,255,.5)}
 #bossFill{height:100%;width:100%;background:linear-gradient(90deg,#b0123a,#ff4d6d);transition:width .2s}
 #hpFill{height:100%;width:100%;background:#e0453a;border-radius:999px;transition:width .2s}
-#weapons{position:fixed;top:14px;right:14px;display:flex;gap:6px;background:var(--panel);padding:5px;border-radius:999px;box-shadow:var(--shadow)}
+#weapons{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));display:flex;gap:6px;background:var(--panel);padding:5px;border-radius:999px;box-shadow:var(--shadow)}
 #weapons button{font:inherit;font-weight:700;font-size:14px;border:0;border-radius:999px;padding:7px 14px;background:transparent;color:var(--ink);cursor:pointer}
 #weapons button.on{background:var(--accent);color:#fff}
 .cine #count{color:#fff;text-shadow:0 0 10px rgba(0,0,0,.6)}
@@ -57,8 +57,20 @@ canvas{display:block}
 #jumpBtn{position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:max(30px,env(safe-area-inset-bottom,0px));width:72px;height:72px;border-radius:50%;
   border:2px solid rgba(255,255,255,.7);background:rgba(255,255,255,.3);color:#fff;font:inherit;font-weight:800;text-shadow:0 0 4px rgba(0,0,0,.6);touch-action:none}
 body.touchplay #help{bottom:170px}
-@media (max-width:560px){#hud{top:62px}#count{font-size:24px}#bossBox{top:128px}#pop{top:110px}#warn{white-space:nowrap;font-size:12px}}
+@media (max-width:560px){#hud{top:calc(62px + env(safe-area-inset-top,0px))}#count{font-size:24px}#bossBox{top:128px}#pop{top:110px}#warn{white-space:nowrap;font-size:12px}}
 .cine #countLabel{color:#c3c8d0;text-shadow:none}
+#sysBtns{position:fixed;top:calc(62px + env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));display:flex;gap:6px}
+#sysBtns button{font:inherit;font-size:18px;width:42px;height:42px;border:0;border-radius:50%;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);cursor:pointer}
+.modes{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.card button.sub{background:rgba(120,120,130,.18);color:var(--ink)}
+.card .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#rankBox{margin:4px 0 14px;text-align:left}
+#rankBox label{font-size:13px;color:var(--sub)}
+#rankName{font:inherit;font-size:15px;border:1px solid rgba(120,120,130,.4);border-radius:10px;padding:6px 10px;width:140px;margin-left:6px;background:transparent;color:var(--ink);user-select:text;-webkit-user-select:text}
+#rankList{list-style:none;margin:10px 0 0;padding:0;font-size:14px;font-variant-numeric:tabular-nums}
+#rankList li{display:flex;gap:10px;padding:4px 8px;border-radius:8px}
+#rankList li.me{background:rgba(240,138,60,.22);font-weight:800}
+#rankList .n{width:22px;color:var(--sub)}#rankList .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <script type="importmap">
 { "imports": {
@@ -79,19 +91,33 @@ body.touchplay #help{bottom:170px}
 <div id="pop">+1</div>
 <div id="weapons"><button data-w="sword" class="on">1 칼</button><button data-w="fist">2 주먹</button></div>
 <div id="help"></div>
+<div id="sysBtns" class="hidden"><button id="soundBtn" aria-label="소리">🔊</button><button id="pauseBtn" aria-label="일시정지">⏸</button></div>
 
 <div id="start" class="overlay">
   <div class="card">
     <h1>Slice City</h1>
     <p id="startMsg">물리 엔진 불러오는 중…</p>
-    <button id="startBtn" class="hidden">시작</button>
+    <div id="modeBtns" class="modes hidden">
+      <button id="startBtn" data-mode="stage">스테이지 모드 (10판)</button>
+      <button data-mode="ta" data-len="60">타임어택 1분 · 랭킹</button>
+      <button data-mode="ta" data-len="120">타임어택 2분 · 랭킹</button>
+    </div>
   </div>
 </div>
 <div id="win" class="overlay hidden">
   <div class="card">
     <h1 id="winTitle">모기 퇴치!</h1>
     <p id="winMsg" style="white-space:pre-line"></p>
-    <button id="againBtn">다시 하기</button>
+    <div id="rankBox" class="hidden"><label>이름<input id="rankName" maxlength="10" placeholder="나"></label><ol id="rankList"></ol></div>
+    <div class="row"><button id="againBtn">다시 하기</button><button id="menuBtn" class="sub">처음 화면</button></div>
+  </div>
+</div>
+<div id="pause" class="overlay hidden">
+  <div class="card">
+    <h1>일시정지</h1>
+    <p id="pauseMsg">게임을 잠시 멈췄습니다.</p>
+    <div class="modes" id="pauseMain"><button id="resumeBtn">계속하기</button><button id="pSoundBtn" class="sub">소리 끄기</button><button id="quitBtn" class="sub">그만두기</button></div>
+    <div class="row hidden" id="pauseConfirm"><button id="quitYes">그만두기</button><button id="quitNo" class="sub">취소</button></div>
   </div>
 </div>
 
@@ -788,8 +814,18 @@ function setWeapon(w) {
 }
 
 /* ---------- 효과음 ---------- */
-let actx = null;
-function ensureAudio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } else if (actx.state === 'suspended') actx.resume(); }
+let actx = null, master = null;
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+let soundOn = store.get('slicecity.sound', true);
+function ensureAudio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); master = actx.createGain(); master.gain.value = soundOn ? 1 : 0; master.connect(actx.destination); } catch { actx = null; } }
+  else if (actx.state === 'suspended' && !paused && !document.hidden) actx.resume();
+}
+function setSound(on) {
+  soundOn = on; store.set('slicecity.sound', on);
+  if (master) master.gain.setTargetAtTime(on ? 1 : 0, actx.currentTime, 0.02);
+  $('#soundBtn').textContent = on ? '🔊' : '🔇'; $('#pSoundBtn').textContent = on ? '소리 끄기' : '소리 켜기';
+}
 function sfx(hits) {
   if (!actx) return;
   const t = actx.currentTime, n = Math.floor(actx.sampleRate * 0.35);
@@ -799,17 +835,17 @@ function sfx(hits) {
   const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1;
   bp.frequency.setValueAtTime(5200, t); bp.frequency.exponentialRampToValueAtTime(800, t + 0.3);
   const g = actx.createGain(); g.gain.setValueAtTime(0.45, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-  src.connect(bp).connect(g).connect(actx.destination); src.start(t);
+  src.connect(bp).connect(g).connect(master); src.start(t);
   if (!hits) return;
   const o = actx.createOscillator(); o.type = 'triangle';
   o.frequency.setValueAtTime(2600, t); o.frequency.exponentialRampToValueAtTime(1700, t + 0.3);
   const g2 = actx.createGain(); g2.gain.setValueAtTime(0.1, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
-  o.connect(g2).connect(actx.destination); o.start(t); o.stop(t + 0.5);
+  o.connect(g2).connect(master); o.start(t); o.stop(t + 0.5);
   const o2 = actx.createOscillator(); o2.type = 'sine';
   o2.frequency.setValueAtTime(95, t + 0.05); o2.frequency.exponentialRampToValueAtTime(38, t + 0.6);
   const g3 = actx.createGain(); g3.gain.setValueAtTime(0.0001, t); g3.gain.exponentialRampToValueAtTime(0.25 + Math.min(0.35, hits * 0.03), t + 0.07);
   g3.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
-  o2.connect(g3).connect(actx.destination); o2.start(t); o2.stop(t + 0.75);
+  o2.connect(g3).connect(master); o2.start(t); o2.stop(t + 0.75);
 }
 
 /* ---------- 충격파 고리 · 폭발 ---------- */
@@ -1453,11 +1489,11 @@ function boomSfx(n) {
   const lp = actx.createBiquadFilter(); lp.type = 'lowpass';
   lp.frequency.setValueAtTime(2400, t); lp.frequency.exponentialRampToValueAtTime(140, t + 1.2);
   const g = actx.createGain(); g.gain.setValueAtTime(Math.min(0.9, 0.45 + n * 0.004), t);
-  src.connect(lp).connect(g).connect(actx.destination); src.start(t);
+  src.connect(lp).connect(g).connect(master); src.start(t);
   const o = actx.createOscillator(); o.type = 'sine';
   o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.3);
   const g2 = actx.createGain(); g2.gain.setValueAtTime(0.55, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
-  o.connect(g2).connect(actx.destination); o.start(t); o.stop(t + 1.6);
+  o.connect(g2).connect(master); o.start(t); o.stop(t + 1.6);
   // 바람이 휩쓸고 지나가는 소리
   const wl = Math.floor(actx.sampleRate * 1.6), wb = actx.createBuffer(1, wl, actx.sampleRate), wd = wb.getChannelData(0);
   for (let i = 0; i < wl; i++) wd[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / wl) ** 1.5;
@@ -1465,7 +1501,7 @@ function boomSfx(n) {
   const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.5;
   bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(2600, t + 0.35); bp.frequency.exponentialRampToValueAtTime(380, t + 1.6);
   const wg = actx.createGain(); wg.gain.value = 0.5;
-  ws.connect(bp).connect(wg).connect(actx.destination); ws.start(t);
+  ws.connect(bp).connect(wg).connect(master); ws.start(t);
 }
 
 let lastCrumble = 0;
@@ -1480,7 +1516,7 @@ function crumbleSfx(vol) {
   const src = actx.createBufferSource(); src.buffer = buf;
   const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900 + Math.random() * 900;
   const g = actx.createGain(); g.gain.value = Math.min(0.5, 0.15 + vol * 0.012);
-  src.connect(lp).connect(g).connect(actx.destination); src.start(t);
+  src.connect(lp).connect(g).connect(master); src.start(t);
 }
 function iaiSfx() {
   // 칼집에 넣는 듯한 짧은 '칭'
@@ -1489,7 +1525,7 @@ function iaiSfx() {
   for (const [f, a] of [[4200, 0.06], [6100, 0.035]]) {
     const o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
     const g = actx.createGain(); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.65);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 0.65);
   }
 }
 
@@ -1587,19 +1623,19 @@ function punchSfx(s) {
   const o = actx.createOscillator(); o.type = 'sine';
   o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.35);
   const g = actx.createGain(); g.gain.setValueAtTime(0.4 + 0.4 * s, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
-  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.45);
+  o.connect(g).connect(master); o.start(t); o.stop(t + 0.45);
   const n = Math.floor(actx.sampleRate * 0.1), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
   const src = actx.createBufferSource(); src.buffer = buf;
   const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200;
   const g2 = actx.createGain(); g2.gain.value = 0.45;
-  src.connect(hp).connect(g2).connect(actx.destination); src.start(t);
+  src.connect(hp).connect(g2).connect(master); src.start(t);
 }
 function startHum() {
   if (hum || !actx) return;
   const o = actx.createOscillator(), o2 = actx.createOscillator(), lp = actx.createBiquadFilter(), g = actx.createGain();
   o.type = 'sawtooth'; o2.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 300; g.gain.value = 0;
-  o.connect(lp); o2.connect(lp); lp.connect(g).connect(actx.destination); o.start(); o2.start();
+  o.connect(lp); o2.connect(lp); lp.connect(g).connect(master); o.start(); o2.start();
   hum = { o, o2, lp, g };
 }
 function updateHum(c) {
@@ -1974,7 +2010,7 @@ canvas.addEventListener('pointercancel', endPointer);
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
-  if (e.code === 'KeyR' && started) resetGame();
+  if (e.code === 'KeyR' && started && !paused && game.on) resetGame();
   if (e.code === 'Digit1') setWeapon('sword');
   if (e.code === 'Digit2') setWeapon('fist');
   if (e.code === 'KeyQ') setWeapon(weapon === 'sword' ? 'fist' : 'sword');
@@ -2441,7 +2477,7 @@ const preloadStage = n => { if (n >= 1 && n <= STAGES) for (const m of ROSTER[n 
 preloadStage(1); preloadStage(2);
 const mqs = [];
 // 목표 건물: 판마다 가까운 건물 몇 채를 모두 부수면 클리어. 모기는 부서진 목표 건물을 다시 세운다
-const REBUILD_T = 6;
+const REBUILD_T = 3.5;
 let targets = [];
 const markMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 }), markBuildMat = new THREE.MeshBasicMaterial({ color: 0x2fd27a });
 const ghostMat = new THREE.MeshBasicMaterial({ color: 0x41e38a, transparent: true, opacity: 0.42, depthWrite: false, depthTest: false });   // 다른 건물 너머로도 보이게
@@ -2477,7 +2513,7 @@ function stopBuild(M) {
   const b = M.bld; M.bld = null;
   if (b) { b.builder = null; b.prog = 0; }
   if (M.state === 'goBuild' || M.state === 'build') M.state = 'roam';
-  M.buildT = (5 + Math.random() * 4) / stageInfo(game.stage).spd;
+  M.buildT = (3 + Math.random() * 3) / stageInfo(game.stage).spd;
 }
 function restoreBuilding(b) {
   for (const pc of [...pieces]) if (pc.bid === b.id) removePiece(pc);
@@ -2513,7 +2549,7 @@ function spawnMosqs(list) {
     const d = _mf.clone().applyAxisAngle(_yUp, (i - (n - 1) / 2) * 0.6);
     mqs.push({ mesh: makeMosq(s.kind, s.scale), kind: s.kind, scale: s.scale, boss: s.boss, maxHp: s.hp, name: MODEL_NAME[s.kind],
       pos: V(camPos.x + d.x * 55, 12 + i * 3, camPos.z + d.z * 55), vel: V(0, 0, 0), state: 'roam', wp: V(0, 10, 0), wpT: 0,
-      diveT: 3.5 + i * 1.3, buildT: 4 + i * 2.5, bld: null, bpt: V(0, 0, 0), t2: 0, inv: 0, flash: 0, phase: Math.random() * 6, hp: s.hp, dead: false, deadT: 0, spin: V(0, 0, 0), dv: 0 });
+      diveT: 3.5 + i * 1.3, buildT: 2.5 + i * 1.5, bld: null, bpt: V(0, 0, 0), t2: 0, inv: 0, flash: 0, phase: Math.random() * 6, hp: s.hp, dead: false, deadT: 0, spin: V(0, 0, 0), dv: 0 });
   });
 }
 const liveMosqs = () => mqs.filter(m => !m.dead);
@@ -2527,7 +2563,7 @@ function biteSfx() {
   const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
   o.type = 'square'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(220, t + 0.18);
   g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.22);
+  o.connect(g).connect(master); o.start(t); o.stop(t + 0.22);
 }
 function bite(M) {
   if (game.on) {
@@ -2628,7 +2664,7 @@ function startBuzz() {
   const lfo = actx.createOscillator(), lg = actx.createGain();
   o.type = 'sawtooth'; o.frequency.value = 480; o2.type = 'sine'; o2.frequency.value = 960;
   lp.type = 'lowpass'; lp.frequency.value = 2400; am.gain.value = 0.6; lfo.frequency.value = 27; lg.gain.value = 0.4; g.gain.value = 0;
-  o.connect(lp); o2.connect(lp); lp.connect(am).connect(g).connect(actx.destination); lfo.connect(lg).connect(am.gain);
+  o.connect(lp); o2.connect(lp); lp.connect(am).connect(g).connect(master); lfo.connect(lg).connect(am.gain);
   o.start(); o2.start(); lfo.start();
   buzz = { o, o2, lfo, g };
 }
@@ -2651,9 +2687,18 @@ function stopBuzz() {
 /* ---------- 진행 판정 ---------- */
 let destroyed = 0, started = false, startTime = 0, checkTimer = 0, won = false;
 const LIMIT = 90;
-const game = { on: false, time: LIMIT, hits: 0, hp: 100, over: false, stage: 1, next: 1, nextHp: 100, total: 10 };
+const game = { on: false, time: LIMIT, limit: LIMIT, hits: 0, hp: 100, over: false, stage: 1, next: 1, nextHp: 100, total: 10, mode: 'stage', taLen: 60, score: 0, broke: 0 };
+let paused = false, played = false;
+// 토스(앱인토스)로 묶을 때 window.SliceToss = { submit(score), open() } 를 넣으면 토스 리더보드에도 점수를 올린다
+const TOSS = () => window.SliceToss || null;
+const rankKey = () => 'slicecity.rank.' + game.taLen;
 let hurt = 0;
 function updateCount() {
+  if (game.mode === 'ta') {
+    $('#count').textContent = `${game.score.toLocaleString()}점`;
+    $('#countLabel').textContent = `타임어택 ${game.taLen / 60}분 · 부순 건물 ${game.broke}채 · ${Math.ceil(game.time)}초`;
+    $('#bossBox').classList.add('hidden'); return;
+  }
   const nb = targets.length || stageInfo(game.stage).bld, nBuild = targets.filter(b => b.builder && b.done).length;
   $('#count').textContent = `건물 ${targetsDone()} / ${nb}`;
   $('#countLabel').textContent = `스테이지 ${game.stage}/${STAGES} · 모기 ${liveMosqs().length}마리 · ${Math.ceil(game.time)}초` + (nBuild ? ` · 재건 중 ${nBuild}채` : '');
@@ -2663,8 +2708,16 @@ function updateCount() {
   if (B) { $('#bossName').textContent = `${B.boss === 2 ? '최종 보스' : '중간 보스'} · ${B.name}`; $('#bossFill').style.width = (B.hp / B.maxHp * 100) + '%'; }
 }
 function startRound() {
+  paused = false; $('#sysBtns').classList.remove('hidden');
+  $('#hpBox').classList.toggle('hidden', game.mode === 'ta');
+  if (game.mode === 'ta') {                     // 타임어택: 모기 없이 제한 시간 안에 건물만 부숴 점수
+    game.on = true; game.over = false; game.limit = game.time = game.taLen; game.score = 0; game.broke = 0; game.hp = 100; hurt = 0;
+    clearTargets(); spawnMosqs([]); stopBuzz(); updateCount();
+    warn(`${game.taLen / 60}분 동안 건물을 최대한 많이 부숴라! 높은 건물일수록 점수가 크다`, 3);
+    return;
+  }
   const st = stageInfo(game.stage);
-  game.on = true; game.over = false; game.time = LIMIT; game.hits = 0; game.hp = game.nextHp; game.total = st.total; hurt = 0;
+  game.on = true; game.over = false; game.limit = game.time = LIMIT; game.hits = 0; game.hp = game.nextHp; game.total = st.total; hurt = 0;
   pickTargets(st.bld); spawnMosqs(st.list); preloadStage(game.stage + 1); startBuzz(); updateCount();
   warn(`빨간 표시 건물 ${st.bld}채를 모두 부숴라!`, 2.5);
 }
@@ -2672,14 +2725,41 @@ function endGame(win) {
   if (game.over) return;
   game.over = true; game.on = false; stopBuzz(); for (const m of mqs) if (m.bld) stopBuild(m);
   if (document.pointerLockElement) document.exitPointerLock();
+  $('#sysBtns').classList.add('hidden');
+  if (game.mode === 'ta') { endTimeAttack(); return; }
+  $('#rankBox').classList.add('hidden');
   const last = win && game.stage >= STAGES;
   $('#winTitle').textContent = last ? '도시를 모두 부쉈다!' : win ? `스테이지 ${game.stage} 클리어` : game.hp <= 0 ? '쓰러졌다…' : '시간 초과';
-  $('#winMsg').textContent = `스테이지 ${game.stage}/${STAGES} · 건물 ${targetsDone()} / ${targets.length} · 모기 처치 ${mqs.filter(m => m.dead).length} / ${mqs.length} · 남은 체력 ${Math.max(0, Math.round(game.hp))} · ${(LIMIT - game.time).toFixed(1)}초` +
+  $('#winMsg').textContent = `스테이지 ${game.stage}/${STAGES} · 건물 ${targetsDone()} / ${targets.length} · 모기 처치 ${mqs.filter(m => m.dead).length} / ${mqs.length} · 남은 체력 ${Math.max(0, Math.round(game.hp))} · ${(game.limit - game.time).toFixed(1)}초` +
     (win && !last ? (() => { const nx = stageInfo(game.stage + 1); return `\n다음 판: 건물 ${nx.bld}채 · 모기 ${nx.count}마리${nx.boss ? ` · ${nx.boss.boss === 2 ? '최종' : '중간'} 보스 ${MODEL_NAME[nx.boss.kind]}` : ''} · 더 빠르게 · 체력 30 회복`; })() : '');
   $('#againBtn').textContent = last ? '처음부터' : win ? '다음 스테이지' : '이 스테이지 다시';
   game.next = last ? 1 : win ? game.stage + 1 : game.stage;
   game.nextHp = last || !win ? 100 : Math.min(100, Math.max(0, game.hp) + 30);
   $('#win').classList.remove('hidden');
+}
+let rankMine = null;
+function endTimeAttack() {
+  const list = store.get(rankKey(), []);
+  rankMine = { name: store.get('slicecity.name', '') || '나', score: game.score, n: game.broke, t: Date.now() };
+  if (game.score > 0) list.push(rankMine); list.sort((a, b) => b.score - a.score || a.t - b.t); list.length = Math.min(list.length, 10);
+  store.set(rankKey(), list);
+  const place = list.indexOf(rankMine) + 1;
+  $('#winTitle').textContent = `시간 끝! ${game.score.toLocaleString()}점`;
+  $('#winMsg').textContent = `타임어택 ${game.taLen / 60}분 · 부순 건물 ${game.broke}채` + (place ? `\n이 기기 랭킹 ${place}위` : game.score ? '\n10위 밖' : '\n점수가 없어 기록하지 않았습니다');
+  $('#rankName').value = rankMine.name === '나' ? '' : rankMine.name;
+  renderRank(); $('#rankBox').classList.remove('hidden');
+  $('#againBtn').textContent = '다시 하기';
+  try { TOSS()?.submit?.(String(game.score)); } catch {}
+  $('#win').classList.remove('hidden');
+}
+function renderRank() {
+  const list = store.get(rankKey(), []), ol = $('#rankList'); ol.textContent = '';
+  list.forEach((r, i) => {
+    const li = document.createElement('li'); if (rankMine && r.t === rankMine.t) li.className = 'me';
+    for (const [c, v] of [['n', i + 1], ['nm', r.name], ['sc', r.score.toLocaleString() + '점']]) { const sp = document.createElement('span'); sp.className = c; sp.textContent = v; li.append(sp); }
+    ol.append(li);
+  });
+  if (!list.length) ol.innerHTML = '<li>기록이 없습니다</li>';
 }
 let popTimer = null;
 function pop(n) {
@@ -2695,13 +2775,17 @@ function checkBuildings() {
     const b = byId.get(pc.bid), p = pc.mesh.position;
     if (p.y > b.top0 * 0.6 && Math.hypot(p.x - b.cx, p.z - b.cz) < 5) standing.add(pc.bid);
   }
-  let newly = 0;
+  let newly = 0, pts = 0;
   for (const b of buildings) {
     if (b.done || standing.has(b.id)) continue;
-    b.done = true; newly++;
+    b.done = true; newly++; pts += Math.round((100 + b.H * 4) / 10) * 10;   // 높은 건물일수록 점수가 크다
+  }
+  if (newly && game.on && game.mode === 'ta') {
+    const mul = 1 + 0.5 * (newly - 1);                                     // 한 번에 여러 채 무너뜨리면 콤보
+    const add = Math.round(pts * mul); game.score += add; game.broke += newly; pop(add.toLocaleString() + (newly > 1 ? ` (${newly}채 콤보)` : ''));
   }
   if (newly) { destroyed += newly; updateCount(); }
-  if (game.on && targets.length && targets.every(b => b.done)) endGame(true);   // 목표 건물을 모두 부수면 클리어
+  if (game.on && game.mode === 'stage' && targets.length && targets.every(b => b.done)) endGame(true);   // 목표 건물을 모두 부수면 클리어
 }
 function resetGame() {
   clearTargets(); clearMosqs(); clearCity();
@@ -2721,7 +2805,7 @@ let last = performance.now(), acc = 0;
 const STEP = 1 / 60;
 world.timestep = STEP;
 function frame(now) {
-  const rdt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  const rdt = paused ? 0 : Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
   gameClock += rdt; pieceUni.uTime.value = gameClock;
   if (hitStop > 0) { hitStop -= rdt; if (hitStop <= 0) for (const w of waves) if (!w.active) launchWave(w); }
   else if (slowHold > 0) {
@@ -2829,15 +2913,61 @@ updateCount();
 requestAnimationFrame(frame);
 
 $('#startMsg').innerHTML = '<b>빨간 표시가 뜬 건물을 90초 안에 모두 부수면</b> 다음 판, 모두 <b>10판</b>입니다.<br>모기 여인들이 부서진 건물을 <b>다시 세웁니다</b>. 초록 빛이 보이면 달려가 모기를 때려 막으세요. 모기를 쓰러뜨리면 더는 못 세웁니다.<br>판이 오를수록 건물과 모기가 늘고 빨라집니다. <b>3·6·9판엔 중간 보스(9판은 거대 모기 괴물), 10판엔 모기 여왕</b>이 나옵니다. 찔리면 체력이 깎입니다.<br>칼 베기·찌르기·주먹·기 모아 쏘기 모두 통합니다.';
-$('#startBtn').classList.remove('hidden');
-$('#startBtn').addEventListener('click', () => {
+$('#modeBtns').classList.remove('hidden');
+$('#startMsg').insertAdjacentHTML('beforeend', '<br><b>타임어택</b>: 모기 없이 1분·2분 동안 건물만 부숴 점수를 겨룹니다. 높은 건물일수록, 한 번에 여러 채 무너뜨릴수록 점수가 큽니다.');
+for (const btn of document.querySelectorAll('#modeBtns button')) btn.addEventListener('click', () => {
   ensureAudio(); started = true; startTime = performance.now();
+  game.mode = btn.dataset.mode; if (btn.dataset.len) game.taLen = +btn.dataset.len;
+  if (game.mode === 'stage') { game.stage = 1; game.next = 1; game.nextHp = 100; }
   $('#start').classList.add('hidden');
+  try { if (!history.state?.slice) history.pushState({ slice: 1 }, ''); } catch {}
   if (isTouch) { $('#joy').classList.remove('hidden'); $('#jumpBtn').classList.remove('hidden'); document.body.classList.add('touchplay'); }
   else tryLock();
-  startRound();
+  if (played) resetGame(); else startRound();
+  played = true;
 });
-$('#againBtn').addEventListener('click', () => { ensureAudio(); game.stage = game.next; resetGame(); tryLock(); });
+$('#rankName').addEventListener('input', () => {
+  const v = $('#rankName').value.trim().slice(0, 10); store.set('slicecity.name', v);
+  if (!rankMine) return;
+  const list = store.get(rankKey(), []), me = list.find(r => r.t === rankMine.t);
+  rankMine.name = v || '나'; if (me) { me.name = rankMine.name; store.set(rankKey(), list); } renderRank();
+});
+// 처음 화면(모드 고르기)으로
+function toMenu() {
+  game.on = false; game.over = true; paused = false; stopBuzz(); for (const m of mqs) if (m.bld) stopBuild(m);
+  if (document.pointerLockElement) document.exitPointerLock();
+  started = false; resetGame();
+  for (const id of ['#win', '#pause', '#sysBtns']) $(id).classList.add('hidden');
+  $('#start').classList.remove('hidden');
+}
+$('#menuBtn').addEventListener('click', toMenu);
+// 일시정지 · 종료 확인 (토스 출시 조건: 뒤로 가기·나가기 전에 확인)
+function pauseGame(msg) {
+  if (!game.on || paused) return;
+  paused = true; keys.clear(); if (document.pointerLockElement) document.exitPointerLock();
+  if (actx && actx.state === 'running') actx.suspend();
+  $('#pauseMsg').textContent = msg || '게임을 잠시 멈췄습니다.';
+  $('#pauseMain').classList.remove('hidden'); $('#pauseConfirm').classList.add('hidden');
+  $('#pause').classList.remove('hidden');
+}
+function resumeGame() {
+  if (!paused) return;
+  paused = false; $('#pause').classList.add('hidden'); ensureAudio(); tryLock();
+}
+$('#pauseBtn').addEventListener('click', () => pauseGame());
+$('#soundBtn').addEventListener('click', () => { ensureAudio(); setSound(!soundOn); });
+$('#pSoundBtn').addEventListener('click', () => setSound(!soundOn));
+$('#resumeBtn').addEventListener('click', resumeGame);
+$('#quitBtn').addEventListener('click', () => { $('#pauseMsg').textContent = '정말 그만둘까요? 지금 판 기록은 남지 않습니다.'; $('#pauseMain').classList.add('hidden'); $('#pauseConfirm').classList.remove('hidden'); });
+$('#quitNo').addEventListener('click', () => { $('#pauseMsg').textContent = '게임을 잠시 멈췄습니다.'; $('#pauseMain').classList.remove('hidden'); $('#pauseConfirm').classList.add('hidden'); });
+$('#quitYes').addEventListener('click', toMenu);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });   // 앱을 내리면 멈춤
+addEventListener('popstate', () => {                                                        // 뒤로 가기: 게임 중이면 나가기 전에 확인
+  if (game.on) { try { history.pushState({ slice: 1 }, ''); } catch {} if (paused) $('#quitBtn').click(); else { pauseGame(); $('#quitBtn').click(); } }
+});
+addEventListener('keydown', e => { if (e.code === 'KeyP' || (e.code === 'Escape' && !locked())) { paused ? resumeGame() : pauseGame(); } });
+setSound(soundOn);
+$('#againBtn').addEventListener('click', () => { ensureAudio(); if (game.mode === 'stage') game.stage = game.next; resetGame(); tryLock(); });
 window.__game = { pieces, doSlice, get buildings() { return buildings; }, get destroyed() { return destroyed; } };
 </script>
 </body>
