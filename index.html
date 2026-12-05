@@ -995,7 +995,7 @@ function renderChar() {
       b.className = sel ? 'sel' : ''; b.disabled = !open;
       b.textContent = w.name;
       const sm = document.createElement('small');
-      sm.textContent = !open ? `Lv ${w.lv}에 열림` : sel ? '사용 중' : slot === 'blade' ? `거리 ${w.range} · ${w.maxB}채` : ({ fist: '기 모으기', shot: '한 발씩', auto: '누르면 연사', beam: '레이저 기 공격', hole: '블랙홀 한 방' })[w.kind];
+      sm.textContent = !open ? `Lv ${w.lv}에 열림` : sel ? '사용 중' : slot === 'blade' ? `거리 ${w.range} · ${w.maxB}채` : ({ fist: '주먹', slingshot: '돌멩이 발사', toyhammer: '내려치기·통통', handcannon: '포탄 폭발', gatling: '총알 연사', laser: '누르는 동안 빔', blackhole: '빨아들였다 펑' })[w.id];
       b.append(sm);
       b.addEventListener('click', () => { prof[slot] = w.id; saveProf(); renderChar(); updateLvBadge(); equipModels(); setWeapon(slot === 'blade' ? 'sword' : 'fist'); });
       list.append(b);
@@ -1583,6 +1583,7 @@ function cutJob(w, pc) {
   const a = spawnPiece({ faces: res.front, origin: center, quat: q, bid, crown: pc.crown, gen: pc.gen, off: pc.off, sty: pc.sty, angvel: av, linvel: base.clone().addScaledVector(w.N, 0.8) });
   const b = spawnPiece({ faces: res.back, origin: center, quat: q, bid, crown: pc.crown, gen: pc.gen, off: pc.off, sty: pc.sty, angvel: av, linvel: base.clone().addScaledVector(w.N, -0.8) });
   burstAlongCut(res, center, q, w, pc);
+  bladeFx(w, res.inter.map(p => p.clone().applyQuaternion(q).add(center)), bid);
   addCutLine(res.inter.map(p => p.clone().applyQuaternion(q).add(center)));
   w.hits++;
   let side = w.upper.get(bid);
@@ -1772,7 +1773,7 @@ function doSlice(A, B) {
       if (d > 4 && d < CUT_RANGE && Math.abs(g.x) < 600 && Math.abs(g.z) < 600) fissures.push({ p: g, d, ld: ld2 });
     }
   }
-  const w = { N, P, fwd, fh, dA, dB, c0, jobs, decorJobs, fissures, idx: 0, dist: 0, active: false, hits: 0, bendSign: dir, mid,
+  const w = { wid: BS.w.id, N, P, fwd, fh, dA, dB, c0, jobs, decorJobs, fissures, idx: 0, dist: 0, active: false, hits: 0, bendSign: dir, mid,
     end: Math.min(CUT_RANGE, Math.max(jobs.length ? jobs[jobs.length - 1].d + 45 : 150, fissures.length || decorJobs.length ? 260 : 0)),
     upper: new Map(), kick: new Map(), blasted: new Set(), windHit: new Set(), A: { ...A }, B: { ...B }, frac: 80,
     blades: [0, 1, 2].map(() => ({ glow: makeBlade(BS.color, 0), core: makeBlade(0xffffff, 0) })) };
@@ -1842,10 +1843,11 @@ function stopHum() {
 }
 // 꾹 누르고 있으면 기가 모인다(0.2초 뒤부터 1.4초 동안 가득 참)
 function updateCharge() {
-  if (!fistHold) { charge = 0; return; }
+  if (!fistHold) { charge = 0; if (laser) laserOff(); return; }
   const held = (performance.now() - fistHold.t0) / 1000;
   const kind = (WMAP[prof.spec] || WMAP.fist).kind;
-  if (kind === 'auto') { charge = 0; if (game.on || !started) { fistHold.next ??= 0; if (gameClock >= fistHold.next) { fistHold.next = gameClock + specStat().cd; punch(fistHold); } } return; }
+  if (kind === 'auto') { charge = 0; fistHold.next ??= 0; if (gameClock >= fistHold.next) { fistHold.next = gameClock + specStat().cd; fireProj(fistHold, 'tracer'); if (wHold.spec) wHold.spec.rotation.z = Math.random() * 0.06 - 0.03; } return; }
+  if (kind === 'beam') { charge = 0; laserOn(fistHold); return; }
   if (kind === 'shot' || kind === 'hole') { charge = 0; return; }
   charge = Math.min(1, Math.max(0, (held - 0.2) / (1.4 / (1 + 0.04 * ST('agi')))));
   if (charge > 0) { startHum(); updateHum(charge); shake = Math.max(shake, charge * 0.12); }
@@ -2001,14 +2003,203 @@ function updateShots(rdt) {
   }
 }
 
+/* ---------- 무기별 효과: 빛 알갱이 · 발사체 · 레이저 · 블랙홀 ---------- */
+const fxP = [];
+function fxSpark(pos, vel, color, s0, s1, life, add = true, grav = 0) {
+  if (fxP.length > 380) return;
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  m.position.copy(pos); m.scale.setScalar(s0); m.renderOrder = 4; scene.add(m);
+  fxP.push({ m, v: vel.clone(), s0, s1, life, t: 0, grav });
+}
+function updateFxP(dt) {
+  for (let i = fxP.length - 1; i >= 0; i--) {
+    const f = fxP[i]; f.t += dt; const k = f.t / f.life;
+    if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); fxP.splice(i, 1); continue; }
+    f.v.y -= f.grav * dt; f.m.position.addScaledVector(f.v, dt);
+    f.m.scale.setScalar(f.s0 + (f.s1 - f.s0) * k); f.m.material.opacity = 1 - k * k;
+  }
+}
+// 폭발로 튀는 방향이 나(카메라) 쪽이면 반대로 꺾는다: 큰 조각이 화면을 가리지 않게
+function awayCam(H, r) { const t = camPos.clone().sub(H); t.y = 0; if (t.lengthSq() < 1e-4) return r; t.normalize(); const d = r.x * t.x + r.z * t.z; if (d > 0) r.addScaledVector(t, -2 * d); return r; }
+const rv = (a = 1) => V((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, (Math.random() - 0.5) * a);
+const FXC = c => new THREE.Color(c);
+// 번개: 하늘에서 내리꽂는 지그재그 선
+const bolts = [];
+function lightning(top, bottom) {
+  const pts = [], n = 14;
+  for (let i = 0; i <= n; i++) { const p = top.clone().lerp(bottom, i / n); if (i && i < n) p.add(V((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6)); pts.push(p); }
+  const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xcfe6ff, transparent: true, depthTest: false }));
+  ln.renderOrder = 5; ln.frustumCulled = false; scene.add(ln); bolts.push({ ln, t: 0 });
+  for (let i = 0; i < 10; i++) fxSpark(bottom, rv(30), 0x7fb8ff, 2, 6, 0.4);
+}
+function updateBolts(dt) { for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.t += dt; b.ln.material.opacity = b.t < 0.35 ? (Math.random() < 0.5 ? 1 : 0.3) : 1 - (b.t - 0.35) / 0.25; if (b.t > 0.6) { scene.remove(b.ln); b.ln.geometry.dispose(); b.ln.material.dispose(); bolts.splice(i, 1); } } }
+// 칼마다 다른 효과: 잘린 자리마다 한 번(건물마다 한 번만 큰 효과)
+function bladeFx(w, pts, bid) {
+  if (!pts.length) return;
+  const c = pts[(pts.length / 2) | 0], once = !(w.fxDone ??= new Set()).has(bid); w.fxDone.add(bid);
+  const pick = () => pts[(Math.random() * pts.length) | 0];
+  switch (w.wid) {
+    case 'energy': for (let i = 0; i < 10; i++) fxSpark(pick(), rv(14), 0x41e8ff, 1.2, 3.5, 0.6); break;
+    case 'flame':
+      for (let i = 0; i < 14; i++) fxSpark(pick(), rv(6).add(V(0, 6 + Math.random() * 8, 0)), i % 2 ? 0xff6a1a : 0xffc23a, 2, 7, 1.2 + Math.random(), true, -2);
+      if (once) for (let i = 0; i < 8; i++) spawnDebris(pick(), rv(16).add(V(0, 8, 0)), 0.35, FXC(0xff5a1a));
+      break;
+    case 'ice':
+      for (let i = 0; i < 10; i++) fxSpark(pick(), rv(10), 0xd8f2ff, 1.5, 4, 0.9, false);
+      if (once) for (let i = 0; i < 10; i++) spawnDebris(pick(), rv(20).add(V(0, 6, 0)), 0.4, FXC(i % 2 ? 0xbfe8ff : 0xffffff));
+      break;
+    case 'chain':
+      for (let i = 0; i < 18; i++) fxSpark(pick(), rv(40).add(V(0, 10, 0)), 0xffd23a, 0.5, 0.2, 0.5, true, 30);
+      if (once) { shake = Math.min(1.4, shake + 0.25); const pcs = [...pieces].filter(o => o.bid === bid && o.mesh.position.distanceTo(c) < 10).slice(0, 3); for (const o of pcs) fracture(o, 6); }
+      break;
+    case 'axe': if (once) { const t = c.clone(); lightning(V(t.x + (Math.random() - 0.5) * 20, 260, t.z + (Math.random() - 0.5) * 20), t); flash = Math.max(flash, 0.8); boomSfx(20); smash(t, w.fwd, 9, 1.2, 6); } break;
+    case 'great': if (once) { smash(c, w.fwd, 8, 1.6, 8); shake = Math.min(1.5, shake + 0.35); groundCloud(c.x, c.z, w.fh, 20, 40, 14, 4, 14, 1.6); } break;
+  }
+}
+// 겨눈 곳 찾기: 건물 → 바닥 → 허공
+function aimAt(pt, maxD) {
+  camera.updateMatrixWorld(); rayDir(pt);
+  let hit = raycaster.intersectObjects([...pieces].map(p => p.mesh), false)[0];
+  const ray = raycaster.ray;
+  if ((!hit || hit.distance > maxD) && ray.direction.y < -0.02) { const tg = -ray.origin.y / ray.direction.y; if (tg < maxD) hit = { distance: tg, point: ray.at(tg, V(0, 0, 0)), ground: true }; }
+  const ok = !!(hit && hit.distance < maxD), H = ok ? hit.point.clone() : ray.at(maxD, V(0, 0, 0));
+  return { H, ok, ground: ok && !!hit.ground, dir: ray.direction.clone() };
+}
+// 눈에 보이는 발사체: 돌멩이·포탄·총알·블랙홀 구슬
+const projs = [];
+const projGeo = { rock: new THREE.IcosahedronGeometry(0.7, 0), ball: new THREE.SphereGeometry(1.1, 16, 10), tracer: new THREE.CylinderGeometry(0.08, 0.08, 4, 5), orb: new THREE.SphereGeometry(1.6, 20, 12) };
+const projMat = { rock: new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 1, flatShading: true }), ball: new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.4, metalness: 0.6 }),
+  tracer: new THREE.MeshBasicMaterial({ color: 0xffd060 }), orb: new THREE.MeshBasicMaterial({ color: 0x0b0414 }) };
+function fireProj(pt, kind) {
+  const sp = specStat(), a = aimAt(pt, kind === 'tracer' ? 300 : 420), from = fistWorld();
+  const dir = a.H.clone().sub(from).normalize(), total = from.distanceTo(a.H);
+  const mesh = new THREE.Mesh(projGeo[kind], projMat[kind]); mesh.position.copy(from); mesh.frustumCulled = false; scene.add(mesh);
+  if (kind === 'tracer') mesh.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+  let glow = null;
+  if (kind === 'orb') { glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: 0x9b5cff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(9); mesh.add(glow); }
+  const speed = { rock: 150, ball: 110, tracer: 420, orb: 55 }[kind], arc = { rock: 0.1, ball: 0.14, tracer: 0, orb: 0 }[kind];
+  projs.push({ kind, mesh, glow, from, H: a.H, dir, total, dist: 0, speed, arc, ok: a.ok, ground: a.ground, R: sp.R, power: sp.power, budget: sp.budget, mq: new Set() });
+  fistAnim = { t: 0, kind: 'jab' };
+  if (kind === 'ball') { for (let i = 0; i < 10; i++) fxSpark(from.clone().addScaledVector(dir, 1.5), dir.clone().multiplyScalar(18).add(rv(8)), i < 4 ? 0xffb040 : 0xdddddd, 1, 4, 0.6, i < 4); boomSfx(25); shake = Math.max(shake, 0.35); }
+  else if (kind === 'tracer') { fxSpark(from.clone().addScaledVector(dir, 1), V(0, 0, 0), 0xffd060, 0.8, 0.3, 0.06); gunSfx(); }
+  else if (kind === 'rock') punchSfx(0.3);
+  else if (kind === 'orb') boomSfx(10);
+}
+function updateProjs(dt) {
+  for (let i = projs.length - 1; i >= 0; i--) {
+    const P = projs[i]; P.dist = Math.min(P.total, P.dist + P.speed * dt);
+    const k = P.dist / P.total, pos = P.from.clone().lerp(P.H, k); pos.y += P.arc * P.total * 4 * k * (1 - k);
+    P.mesh.position.copy(pos);
+    if (P.kind === 'rock' || P.kind === 'ball') P.mesh.rotation.x += dt * 8;
+    if (P.kind === 'ball' && Math.random() < 0.7) fxSpark(pos, rv(2), 0xcfcfcf, 1, 4, 0.8, false);
+    if (P.kind === 'orb') { P.mesh.rotation.y += dt * 4; if (Math.random() < 0.6) fxSpark(pos.clone().add(rv(5)), pos.clone().sub(pos.clone().add(rv(5))).multiplyScalar(0.5), 0xb07cff, 0.8, 0.2, 0.5); }
+    hitAnyMosq(q => pos.distanceTo(q) < (P.kind === 'orb' ? 5 : 3.5), P.dir, P.mq);
+    if (P.dist < P.total) continue;
+    projs.splice(i, 1); scene.remove(P.mesh); P.glow?.material.dispose();
+    projImpact(P, pos);
+  }
+}
+function projImpact(P, H) {
+  const dir = P.dir; punchGuard = Math.max(punchGuard, 10);   // 튄 조각이 내 앞을 가리지 않게
+  if (P.kind === 'orb') { startHole(H); return; }
+  if (!P.ok) return;
+  if (P.kind === 'tracer') { smash(H, dir, P.R, P.power, P.budget); for (let i = 0; i < 4; i++) fxSpark(H, rv(25), 0xffd060, 0.6, 0.2, 0.3); return; }
+  if (P.kind === 'rock') {
+    smash(H, dir, P.R, P.power, P.budget); hitDecor(q => q.distanceTo(H) < P.R + 2, dir);
+    groundCloud(H.x, H.z, flatDir(dir), 10, 25, 8, 3, 8, 1.2); shake = Math.max(shake, 0.3); crumbleSfx(15); return;
+  }
+  // 포탄: 사방으로 터지는 폭발
+  hitStop = 0.08; flash = Math.max(flash, 0.9); shake = Math.max(shake, 0.9); impactT = 3;
+  smash(H, dir, P.R, P.power, P.budget);
+  for (const o of smash.last) if (pieces.has(o)) { const v = o.body.linvel(), r = awayCam(H, o.mesh.position.clone().sub(H).normalize()); o.body.setLinvel(V(v.x, v.y, v.z).addScaledVector(r, 25).add(V(0, 12, 0)), true); }
+  hitDecor(q => q.distanceTo(H) < P.R + 4, dir);
+  if (P.ground || H.y < 2.5) breakGround(V(H.x, 0, H.z), dir, P.R * 0.5, 1.2);
+  for (let i = 0; i < 26; i++) fxSpark(H, rv(50), i % 3 ? 0xff8a2a : 0xffe08a, 3, 12, 0.7 + Math.random() * 0.4);
+  for (let i = 0; i < 14; i++) fxSpark(H, rv(18).add(V(0, 8, 0)), 0x777777, 4, 14, 1.8, false);
+  boomSfx(60); if (slowHold < 1) { slowTotal = slowHold = 1; timeScale = 0.25; }
+}
+// 블랙홀: 주변 조각을 빨아들였다가 한꺼번에 튕겨 낸다
+const bHoles = [];
+function startHole(H) {
+  smash(H, V(0, 1, 0), 14 + ST('reach'), 0.15, 30 + ST('pow') * 2);
+  const caught = new Set(smash.last);
+  const core = new THREE.Mesh(projGeo.orb, projMat.orb); core.position.copy(H); scene.add(core);
+  const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: 0x6a1fd0, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false })); ring.position.copy(H); ring.renderOrder = 6; scene.add(ring);
+  bHoles.push({ H, t: 0, life: 2.4, caught: [...caught], core, ring });
+  boomSfx(30);
+}
+function updateHoles(dt) {
+  for (let i = bHoles.length - 1; i >= 0; i--) {
+    const h = bHoles[i]; h.t += dt; const k = h.t / h.life;
+    h.core.scale.setScalar(1 + 2.5 * Math.min(1, k * 3)); h.ring.scale.setScalar(34 + 12 * Math.sin(h.t * 12)); h.ring.material.rotation += dt * 3;
+    for (const o of h.caught) if (pieces.has(o)) {
+      const r = h.H.clone().sub(o.mesh.position), d = r.length() || 1; r.divideScalar(d);
+      const tan = V(-r.z, 0.3, r.x);
+      o.body.setLinvel(r.multiplyScalar(Math.min(40, 8 + d * 1.5)).addScaledVector(tan, 10), true);
+    }
+    if (Math.random() < 0.8) { const p = h.H.clone().add(rv(40)); fxSpark(p, h.H.clone().sub(p).multiplyScalar(1.5), 0xb07cff, 1, 0.3, 0.6); }
+    shake = Math.max(shake, 0.15); punchGuard = Math.max(punchGuard, 6);
+    if (k < 1) continue;
+    for (const o of h.caught) if (pieces.has(o)) { const r = awayCam(h.H, o.mesh.position.clone().sub(h.H).normalize()); o.body.setLinvel(r.multiplyScalar(45 + Math.random() * 30).add(V(0, 15, 0)), true); }
+    for (let j = 0; j < 30; j++) fxSpark(h.H, rv(60), 0xc79bff, 3, 10, 0.8);
+    flash = 1; shake = 1; boomSfx(70); scene.remove(h.core, h.ring); h.ring.material.dispose(); bHoles.splice(i, 1);
+  }
+}
+// 레이저: 누르는 동안 계속 나가는 빔, 닿은 곳을 조금씩 태워 부순다
+let laser = null;
+function laserOn(pt) {
+  if (!laser) {
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.012, 1, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2bd6, transparent: true, opacity: 0.95, depthWrite: false }));
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 0.04, 1, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff7af0, transparent: true, opacity: 0.35, depthWrite: false }));
+    for (const m of [beam, glow]) { m.frustumCulled = false; scene.add(m); }
+    laser = { beam, glow, tick: 0 }; startHum();
+  }
+  const a = aimAt(pt, 360), from = fistWorld(), len = from.distanceTo(a.H), mid = from.clone().lerp(a.H, 0.5), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), a.H.clone().sub(from).normalize());
+  for (const m of [laser.beam, laser.glow]) { m.position.copy(mid); m.quaternion.copy(q); m.scale.set(1, len, 1); }
+  laser.glow.material.opacity = 0.25 + Math.random() * 0.2; updateHum(0.7);
+  hitAnyMosq(p => { const t = p.clone().sub(from).dot(a.dir); return t > 0 && t < len && p.clone().sub(from).addScaledVector(a.dir, -t).length() < 3; }, a.dir, laser.mq ??= new Set());
+  if (Math.random() < 0.05) laser.mq.clear();
+  if (a.ok) {
+    for (let i = 0; i < 2; i++) fxSpark(a.H, rv(20).add(V(0, 6, 0)), i ? 0xff9af8 : 0xffffff, 1.2, 0.3, 0.4, true, 20);
+    if (gameClock >= laser.tick) { const sp = specStat(); laser.tick = gameClock + 0.12; punchGuard = Math.max(punchGuard, 4); smash(a.H, a.dir, 3.5 + ST('reach') * 0.25, 0.5 * (1 + 0.05 * ST('pow')), 3); shake = Math.max(shake, 0.1); }
+  }
+}
+function laserOff() { if (!laser) return; for (const m of [laser.beam, laser.glow]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } laser = null; stopHum(); }
+function gunSfx() {
+  if (!actx) return;
+  const t = actx.currentTime, n = Math.floor(actx.sampleRate * 0.06), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3;
+  const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf; g.gain.value = 0.25; src.connect(g).connect(master); src.start(t);
+}
+function squeakSfx() {
+  if (!actx) return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(1800, t + 0.08); o.frequency.exponentialRampToValueAtTime(700, t + 0.2);
+  g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); o.connect(g).connect(master); o.start(t); o.stop(t + 0.26);
+}
+// 뿅망치: 가까운 곳을 내리쳐 조각을 위로 통통 튀긴다. 꾹 누르면 더 크게
+function hammer(pt, c) {
+  const sp = specStat(), a = aimAt(pt, 90), R = sp.R * (1 + 1.2 * c);
+  fistAnim = { t: 0, kind: 'blast' }; squeakSfx(); slashes++;
+  if (!a.ok) { punchSfx(0.3); return; }
+  hitStop = 0.06; shake = Math.max(shake, 0.5 + 0.6 * c); flash = Math.max(flash, 0.3); punchGuard = Math.max(punchGuard, 10);
+  smash(a.H, a.dir, R, sp.power * (1 + c), sp.budget + Math.round(10 * c));
+  for (const o of smash.last) if (pieces.has(o)) { const v = o.body.linvel(); o.body.setLinvel(V(v.x * 0.4, 22 + Math.random() * 18 * (1 + c), v.z * 0.4), true); }
+  hitDecor(q => q.distanceTo(a.H) < R + 2, a.dir);
+  if (a.ground || a.H.y < 3) breakGround(V(a.H.x, 0, a.H.z), a.dir, R * 0.5, 1 + c);
+  for (let i = 0; i < 16; i++) fxSpark(a.H, rv(30).add(V(0, 10, 0)), i % 2 ? 0xff4d4d : 0xffe14d, 1.5, 4, 0.6, true, 25);
+  groundCloud(a.H.x, a.H.z, flatDir(a.dir), 14, 30, 10, 3, 10, 1.2);
+  crumbleSfx(25);
+}
 const KI_SPEED = 150, kiWaves = [];
 let specReady = 0;
 function fireSpec(pt) {
   const sp = specStat(), kind = sp.w.kind;
   if (kind === 'auto') return;                                    // 연사는 누르는 동안 이미 쐈다
-  if (kind === 'shot') { if (gameClock < specReady) return; specReady = gameClock + sp.cd; punch(pt); boomSfx(sp.w.id === 'handcannon' ? 30 : 8); return; }
-  if (kind === 'hole') { if (gameClock < specReady) { warn('블랙홀 충전 중…', 0.8); return; } specReady = gameClock + sp.cd; kiShot(pt, 1); return; }
-  if (kind === 'beam') { kiShot(pt, Math.max(0.45, charge)); return; }
+  if (kind === 'shot') { if (gameClock < specReady) return; specReady = gameClock + sp.cd; slashes++; fireProj(pt, sp.w.id === 'handcannon' ? 'ball' : 'rock'); return; }
+  if (kind === 'hole') { if (gameClock < specReady) { warn('블랙홀 충전 중…', 0.8); return; } specReady = gameClock + sp.cd; slashes++; fireProj(pt, 'orb'); return; }
+  if (kind === 'beam') { laserOff(); return; }
+  if (sp.w.id === 'toyhammer') { hammer(pt, charge); return; }
   if (charge < 0.04) punch(pt); else kiShot(pt, charge);
 }
 function kiShot(pt, c) {
@@ -3042,7 +3233,8 @@ function frame(now) {
   }
   if (steps === 4) acc = 0;
   if (steps) { checkImpacts(steps * STEP); guardFront(steps * STEP); }
-  if (hitStop <= 0) { updateWaves(rdt); updateKi(rdt); updateShots(rdt); }
+  if (hitStop <= 0) { updateWaves(rdt); updateKi(rdt); updateShots(rdt); updateProjs(rdt * Math.max(ts, 0.5)); updateHoles(rdt * Math.max(ts, 0.5)); }
+  updateFxP(rdt * Math.max(ts, 0.4)); updateBolts(rdt);
   if (hitStop <= 0) updateWinds(rdt);
   updateCutLines(hitStop > 0 ? 0 : rdt);
   updateDecals(hitStop > 0 ? 0 : rdt * Math.max(ts, 0.5));
