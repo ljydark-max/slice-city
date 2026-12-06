@@ -46,6 +46,12 @@ canvas{display:block}
 #weapons{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));display:flex;gap:6px;background:var(--panel);padding:5px;border-radius:999px;box-shadow:var(--shadow)}
 #weapons button{font:inherit;font-weight:700;font-size:14px;border:0;border-radius:999px;padding:7px 14px;background:transparent;color:var(--ink);cursor:pointer}
 #weapons button.on{background:var(--accent);color:#fff}
+#zeolBtn{--z:0%;position:fixed;right:max(18px,env(safe-area-inset-right,0px));top:calc(118px + env(safe-area-inset-top,0px));width:58px;height:58px;border-radius:50%;border:3px solid #16181d;
+  font:400 34px/1 "East Sea Dokdo",serif;color:#16181d;cursor:pointer;background:conic-gradient(#ffcf3a var(--z),rgba(255,255,255,.75) 0);box-shadow:var(--shadow);opacity:.75}
+#zeolBtn.ready{opacity:1;animation:zpulse 1s ease-in-out infinite}
+#zeolBtn.armed{background:#d6262e;color:#fff;border-color:#fff;animation:none}
+@keyframes zpulse{50%{transform:scale(1.12)}}
+body.touchplay #zeolBtn{top:auto;bottom:calc(max(30px,env(safe-area-inset-bottom,0px)) + 86px);right:max(30px,env(safe-area-inset-right,0px))}
 .cine #count{color:#fff;text-shadow:0 0 10px rgba(0,0,0,.6)}
 #warn{margin-top:4px;font-size:13px;font-weight:800;color:#fff;background:rgba(40,160,90,.85);border-radius:999px;padding:4px 12px;display:inline-block}
 #cross{position:fixed;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;pointer-events:none}
@@ -102,6 +108,7 @@ body.touchplay #help{bottom:170px}
 <div id="cross" class="hidden"></div>
 <div id="joy" class="hidden"><div id="joyKnob"></div></div>
 <button id="jumpBtn" class="hidden">점프</button>
+<button id="zeolBtn" class="hidden" aria-label="절">절</button>
 <div id="bossBox" class="hidden"><div id="bossName"></div><div id="bossBar"><div id="bossFill"></div></div></div>
 <div id="hpBox"><div id="hpLabel">체력 <span id="hpNum">100</span><span id="lvBadge">Lv 1</span></div><div id="hpBar"><div id="hpFill"></div></div></div>
 <div id="pop">+1</div>
@@ -842,7 +849,7 @@ function updateHelp() {
     : lk ? '<b>마우스</b> 시점 · <b>WASD</b> 이동 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>우클릭·휠·Q</b> 무기 바꾸기 · <b>Esc</b> 마우스 풀기'
     : '<b>화면 클릭</b> 마우스로 시점 잡기 · <b>WASD</b> 이동 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>Q</b> 무기 바꾸기';
   $('#help').innerHTML = (weapon === 'sword'
-    ? (lk ? '<b>누른 채 끌기</b> 베기 · <b>클릭</b> 찌르기 · ' : '<b>드래그</b> 베기 · <b>클릭</b> 찌르기 · ')
+    ? (zeolArm ? '<b>절 준비됨!</b> 크게 그어 건물을 통째로 베기 · ' : (lk ? '<b>누른 채 끌기</b> 베기 · <b>클릭</b> 찌르기 · <b>E</b> 절(게이지) · ' : '<b>드래그</b> 베기 · <b>클릭</b> 찌르기 · <b>절</b> 게이지 차면 필살 · '))
     : '<b>클릭</b> 때리기 · <b>꾹 누르기</b> 기 모으기, 떼면 발사 · ') + move;
 }
 // Meshy로 만든 무기 모델: 불러오기 전에는 기존 도형 칼·주먹을 쓴다
@@ -913,14 +920,14 @@ const STATS = [
 ];
 const STAT_MAX = 20;
 const WEAPONS = [
-  // 칼: range 칼질 거리, maxB 한 번에 자르는 건물 수, stab [구멍 반지름, 깊이], sky 범위 8 이상이면 하늘까지 가른다
-  { id: 'katana', slot: 'blade', name: '카타나', lv: 1, model: 'w_katana', range: 120, maxB: 2, stab: [3.2, 22], color: 0xffd84a },
-  { id: 'energy', slot: 'blade', name: '에너지 칼', lv: 4, model: 'w_energy', range: 230, maxB: 3, stab: [4, 40], color: 0x41e8ff, sky: true },
-  { id: 'flame', slot: 'blade', name: '불꽃검', lv: 7, model: 'w_flame', range: 200, maxB: 4, stab: [5.5, 36], color: 0xff7a2a },
-  { id: 'ice', slot: 'blade', name: '얼음검', lv: 10, model: 'w_ice', range: 260, maxB: 4, stab: [4.5, 50], color: 0x9fdcff },
-  { id: 'chain', slot: 'blade', name: '체인소드', lv: 14, model: 'w_chain', range: 190, maxB: 6, stab: [7, 34], color: 0xffd400 },
-  { id: 'axe', slot: 'blade', name: '번개 도끼', lv: 18, model: 'w_axe', range: 320, maxB: 5, stab: [8, 46], color: 0x5aa8ff, sky: true },
-  { id: 'great', slot: 'blade', name: '대검', lv: 22, model: 'w_great', range: 380, maxB: 8, stab: [9, 64], color: 0xffe08a, sky: true },
+  // 칼: range·maxB·sky는 '절'(게이지 필살기) 기준, stab [구멍 반지름, 깊이], gash 평타 베기 [최대 길이, 깊이], dmg 평타 한 번에 건물에 주는 피해
+  { id: 'katana', slot: 'blade', name: '카타나', lv: 1, model: 'w_katana', range: 120, maxB: 2, stab: [1.8, 8], gash: [9, 4], dmg: 1, color: 0xffd84a },
+  { id: 'energy', slot: 'blade', name: '에너지 칼', lv: 4, model: 'w_energy', range: 230, maxB: 3, stab: [2.3, 13], gash: [13, 6], dmg: 1.3, color: 0x41e8ff, sky: true },
+  { id: 'flame', slot: 'blade', name: '불꽃검', lv: 7, model: 'w_flame', range: 200, maxB: 4, stab: [2.8, 12], gash: [12, 6], dmg: 1.5, color: 0xff7a2a },
+  { id: 'ice', slot: 'blade', name: '얼음검', lv: 10, model: 'w_ice', range: 260, maxB: 4, stab: [2.6, 16], gash: [15, 7], dmg: 1.7, color: 0x9fdcff },
+  { id: 'chain', slot: 'blade', name: '체인소드', lv: 14, model: 'w_chain', range: 190, maxB: 6, stab: [3.4, 12], gash: [14, 8], dmg: 2, color: 0xffd400 },
+  { id: 'axe', slot: 'blade', name: '번개 도끼', lv: 18, model: 'w_axe', range: 320, maxB: 5, stab: [3.8, 15], gash: [18, 8], dmg: 2.3, color: 0x5aa8ff, sky: true },
+  { id: 'great', slot: 'blade', name: '대검', lv: 22, model: 'w_great', range: 380, maxB: 8, stab: [4.4, 20], gash: [22, 10], dmg: 2.8, color: 0xffe08a, sky: true },
   // 특수: fist 주먹(기 모으기), shot 한 발, auto 누르는 동안 연사, beam 레이저(기 모으기 색만 다름), hole 블랙홀(큰 한 방, 쿨타임)
   { id: 'fist', slot: 'spec', name: '주먹', lv: 1, model: 'w_fist', kind: 'fist', R: 6, power: 1, budget: 6 },
   { id: 'slingshot', slot: 'spec', name: '거대 새총', lv: 2, model: 'g_slingshot', kind: 'shot', R: 7, power: 1.1, budget: 6, speed: 230, cd: 0.45, color: 0xc89a5a },
@@ -940,7 +947,8 @@ const maxHp = () => 100 + 10 * ST('hp');
 function bladeStat() {
   const w = WMAP[prof.blade] || WMAP.katana, re = 1 + 0.08 * ST('reach');
   return { w, range: Math.min(560, w.range * re), maxB: w.maxB + Math.floor(ST('pow') / 3), stabR: w.stab[0] * (1 + 0.06 * ST('reach')), stabD: w.stab[1] * (1 + 0.06 * ST('pow')),
-    sky: !!w.sky && ST('reach') >= 8, color: w.color };
+    sky: !!w.sky && ST('reach') >= 8, color: w.color,
+    gashL: w.gash[0] * (1 + 0.05 * ST('reach')), gashD: w.gash[1] * (1 + 0.05 * ST('pow')), dmg: w.dmg * (1 + 0.06 * ST('pow')), reach: Math.min(140, 45 + w.range * 0.2 * re) };
 }
 function specStat() {
   const w = WMAP[prof.spec] || WMAP.fist;
@@ -995,7 +1003,7 @@ function renderChar() {
       b.className = sel ? 'sel' : ''; b.disabled = !open;
       b.textContent = w.name;
       const sm = document.createElement('small');
-      sm.textContent = !open ? `Lv ${w.lv}에 열림` : sel ? '사용 중' : slot === 'blade' ? `거리 ${w.range} · ${w.maxB}채` : ({ fist: '주먹', slingshot: '돌멩이 발사', toyhammer: '내려치기·통통', handcannon: '포탄 폭발', gatling: '총알 연사', laser: '누르는 동안 빔', blackhole: '빨아들였다 펑' })[w.id];
+      sm.textContent = !open ? `Lv ${w.lv}에 열림` : sel ? '사용 중' : slot === 'blade' ? `피해 ${w.dmg} · 절 ${w.maxB}채` : ({ fist: '주먹', slingshot: '돌멩이 발사', toyhammer: '내려치기·통통', handcannon: '포탄 폭발', gatling: '총알 연사', laser: '누르는 동안 빔', blackhole: '빨아들였다 펑' })[w.id];
       b.append(sm);
       b.addEventListener('click', () => { prof[slot] = w.id; saveProf(); renderChar(); updateLvBadge(); equipModels(); setWeapon(slot === 'blade' ? 'sword' : 'fist'); });
       list.append(b);
@@ -1727,9 +1735,9 @@ let slowTotal = 1;
 const stamps = [], lines = [], bursts = [], chargeParts = [];
 const trails = [];
 
-function doSlice(A, B) {
+function doSlice(A, B, opt = {}) {
   camera.updateMatrixWorld();
-  const BS = bladeStat(), CUT_RANGE = BS.range;
+  const BS = bladeStat(), CUT_RANGE = opt.range || BS.range;
   const dA = rayDir(A), dB = rayDir(B);
   const N = new THREE.Vector3().crossVectors(dA, dB);
   if (N.lengthSq() < 1e-10) return;
@@ -1740,7 +1748,7 @@ function doSlice(A, B) {
   // 선 길이와 상관없이, 그 선이 가리키는 평면 위에 있는 앞쪽 건물을 모두 대상으로 한다
   const jobs = [];
   for (const pc of pieces) {
-    if (pc.vol < 0.05) continue;
+    if (pc.vol < 0.05 || (opt.only != null && pc.bid !== opt.only)) continue;
     const t = pc.body.translation(), center = V(t.x, t.y, t.z);
     if (Math.abs(N.dot(center) - c0) > pc.radius) continue;
     const d = center.clone().sub(P).dot(fwd);
@@ -1763,10 +1771,10 @@ function doSlice(A, B) {
   for (const it of DECOR.items) {
     if (it.dead) continue;
     const q = V(it.x, 3.5, it.z), d = q.clone().sub(P).dot(fwd);
-    if (Math.abs(N.dot(q) - c0) < 2.6 && d > 0.3 && d < CUT_RANGE) decorJobs.push({ it, d });
+    if (opt.only == null && Math.abs(N.dot(q) - c0) < 2.6 && d > 0.3 && d < CUT_RANGE) decorJobs.push({ it, d });
   }
   const fissures = [], n2 = V(N.x, 0, N.z);
-  if (n2.lengthSq() > 0.02) {
+  if (opt.only == null && n2.lengthSq() > 0.02) {
     const k = (c0 - n2.dot(V(P.x, 0, P.z))) / n2.lengthSq(), p0 = V(P.x, 0, P.z).addScaledVector(n2, k), ld2 = V(-N.z, 0, N.x).normalize();
     for (let t = -500; t <= 500; t += 7) {
       const g = p0.clone().addScaledVector(ld2, t), d = g.clone().sub(P).dot(fwd);
@@ -1787,7 +1795,7 @@ function doSlice(A, B) {
     if (t < 2300) skyHits.push(P.clone().addScaledVector(d, t));   // 보이는 구름층 안에 닿는 곳
   }
   const ld = V(-N.z, 0, N.x);
-  if (BS.sky && skyHits.length && ld.lengthSq() > 1e-4) {   // 하늘 가르기는 상위 칼 + 범위 8 이상만
+  if (!opt.quiet && BS.sky && skyHits.length && ld.lengthSq() > 1e-4) {   // 하늘 가르기는 상위 칼 + 범위 8 이상만
     ld.normalize();
     const sw = dB.clone().sub(dA); if (ld.x * sw.x + ld.z * sw.z < 0) ld.negate();   // 칼이 지나간 방향으로 벌어진다
     const C = skyHits.reduce((a, b) => a.add(b), V(0, 0, 0)).multiplyScalar(1 / skyHits.length);
@@ -1795,9 +1803,9 @@ function doSlice(A, B) {
     pendingSky.push({ t: C.distanceTo(P) / 450, o: C.clone().addScaledVector(ld, -1500), d: ld, opts: { w: 45, len: 3000, start: 0 } });
   }
   slashes++;
-  trails.push({ A: { ...A }, B: { ...B }, t: 0, hit: jobs.length > 0, dir });
-  swing = { t: 0, dir };
-  sfx(jobs.length);
+  trails.push({ A: { ...A }, B: { ...B }, t: 0, hit: jobs.length > 0, dir, gash: !!opt.quiet });
+  if (!opt.quiet) { swing = { t: 0, dir }; sfx(jobs.length); }
+  if (opt.quiet) { if (jobs.length) { shake = Math.max(shake, 0.4); crumbleSfx(30); hitStop = Math.max(hitStop, 0.08); } else if (hitStop <= 0) launchWave(w); return jobs.length > 0; }
   if (jobs.length) {
     timeScale = SLOW_MIN; shake = 0.25; flash = 1;
     hitStop = 0.22; impactT = 4;
@@ -1903,49 +1911,53 @@ function splitAt(pc, N, c) {
   const o = { origin: center, quat: q, bid: pc.bid, crown: pc.crown, gen: pc.gen, off: pc.off, sty: pc.sty, fixed: !free };
   return [spawnPiece({ ...o, faces: res.front }), spawnPiece({ ...o, faces: res.back })];
 }
-let thrust = null;
-let STAB_HALF = 6, STAB_DEPTH = 60;
-function stab(pt) {
+/* ---------- 평타 베기 · 건물 피해 · '절' 게이지 ---------- */
+const bDmg = new Map();          // 건물 id → 누적 피해
+let zeol = 0, zeolArm = false;   // 절 게이지(0~1), 다음 베기를 절로 쓸지
+const pcOfMesh = m => { for (const pc of pieces) if (pc.mesh === m) return pc; return null; };
+const bHpMax = b => 4 + b.H / 12;  // 낮은 건물 약 6, 높은 건물 약 12 (카타나 평타 기준 대략 그 횟수)
+function addZeol(v) {
+  if (!game.on) return;
+  const was = zeol >= 1; zeol = Math.min(1, zeol + v); updateZeol();
+  if (!was && zeol >= 1) { warn('절 게이지 가득! 절 버튼(E)을 누르고 베세요', 2); levelSfx(); }
+}
+function updateZeol() {
+  const b = document.getElementById('zeolBtn'); if (!b) return;
+  b.style.setProperty('--z', (zeol * 100).toFixed(1) + '%');
+  b.classList.toggle('ready', zeol >= 1); b.classList.toggle('armed', zeolArm);
+}
+function armZeol() {
+  if (!game.on || zeol < 1) { if (game.on) warn('절 게이지가 아직 덜 찼어요', 1); return; }
+  zeolArm = !zeolArm; if (zeolArm && weapon !== 'sword') setWeapon('sword');
+  updateZeol(); updateHelp();
+}
+function bladeHit(bid, dmg) {
+  const b = buildings.find(x => x.id === bid);
+  if (!b || b.done || (b.falling || 0) > gameClock) return;
+  const d = (bDmg.get(bid) || 0) + dmg; bDmg.set(bid, d); b.hitT = 2.5;
+  if (d >= bHpMax(b)) { bDmg.delete(bid); topple(b); }
+}
+// 피해가 다 찬 건물: 그 건물 하나만 비스듬히 잘라 넘어뜨린다
+function topple(b) {
   camera.updateMatrixWorld();
-  { const bs = bladeStat(); STAB_HALF = bs.stabR; STAB_DEPTH = bs.stabD; }
-  rayDir(pt);
-  const ray = raycaster.ray, dir = ray.direction.clone();
-  let hit = raycaster.intersectObjects([...pieces].map(p => p.mesh), false)[0];
-  if ((!hit || hit.distance > 320) && dir.y < -0.02) { const tg = -ray.origin.y / dir.y; if (tg < 320) hit = { distance: tg, point: ray.at(tg, V(0, 0, 0)), ground: true }; }
-  thrust = { t: 0 }; slashes++;
-  sfx(1);
-  bursts.push({ x: pt.x, y: pt.y, t: 0, s: 1.2 });
-  {                                                // 찌른 방향 가까이에 모기가 있으면 적중
-    let best = null, bd = 1e9;                    // 찌른 방향에서 가장 가까운 모기
-    for (const m of mqs) if (!m.dead) { const rel = m.pos.clone().sub(ray.origin), al = rel.dot(dir); if (al > 0 && al < 320 && al < bd && rel.addScaledVector(dir, -al).length() < 3.4) { bd = al; best = m; } }
-    if (best && hitMosq(best, dir)) return;
-  }
-  if (!hit || hit.distance > 320) return;
-  const H = hit.point.clone();
-  hitStop = 0.1; impactT = 3; shake = Math.max(shake, 0.6); flash = Math.max(flash, 0.6);
-  if (slowHold < 1.6) { slowTotal = slowHold = 1.6; timeScale = SLOW_MIN; }
-  lines.push({ cx: pt.x, cy: pt.y, t: 0 });
-  punchSfx(0.8); crumbleSfx(40);
-  hitDecor(q => q.distanceTo(H) < STAB_HALF + 3, dir);
-  if (hit.ground) { breakGround(V(H.x, 0, H.z), dir, 8, 1.2); return; }
-  // 찌른 방향(dir)을 축으로 한 둥근 기둥(반지름 STAB_HALF, 깊이 STAB_DEPTH) 안을 비운다
-  const u = (Math.abs(dir.y) < 0.95 ? new THREE.Vector3().crossVectors(dir, V(0, 1, 0)) : V(1, 0, 0)).normalize();
-  const v = new THREE.Vector3().crossVectors(u, dir).normalize();
-  const planes = [];   // 12면으로 둘러 거의 둥근 구멍
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, n = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a)); planes.push([n, n.dot(H) + STAB_HALF]); }
-  const front = dir.dot(H) - 2, back = dir.dot(H) + STAB_DEPTH;
+  const P = camera.position, to = V(b.cx - P.x, 0, b.cz - P.z), dist = to.length();
+  const perp = V(-to.z, 0, to.x).normalize(), w = Math.max(b.hx, b.hz) + 6, y = b.top0 * (0.3 + Math.random() * 0.15), tilt = (Math.random() < 0.5 ? -1 : 1) * Math.min(8, b.top0 * 0.12);
+  const scr = v => { const q = v.clone().project(camera); return q.z < 1 && Math.abs(q.x) < 3 && Math.abs(q.y) < 3 ? { x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight } : null; };
+  const A = scr(V(b.cx, y + tilt, b.cz).addScaledVector(perp, w)), B = scr(V(b.cx, y - tilt, b.cz).addScaledVector(perp, -w));
+  b.falling = gameClock + 3;
+  if (A && B && doSlice(A, B, { only: b.id, quiet: true, range: dist + 80 })) return;
+  const bids = new Set([b.id]); releaseBids(bids);   // 화면 밖이면 그냥 풀어서 무너뜨린다
+  smash(V(b.cx, y, b.cz), V(0, -1, 0), 8, 0.6, 20);
+}
+// 둘레 면들(planes: [n, c] → n·x ≤ c 쪽이 안)로 둘러싼 자리를 파내 날린다(찌르기·평타 베기 공용)
+function carve(planes, near, fly) {
   const targets = [];
-  for (const pc of pieces) {
-    const p = pc.mesh.position, al = dir.dot(p);
-    if (al + pc.radius < front || al - pc.radius > back) continue;
-    if (Math.abs(u.dot(p) - u.dot(H)) > STAB_HALF + pc.radius || Math.abs(v.dot(p) - v.dot(H)) > STAB_HALF + pc.radius) continue;
-    targets.push(pc);
-  }
+  for (const pc of pieces) if (near(pc)) targets.push(pc);
   updateFrustum();
   for (let pc of targets) {
     if (!pieces.has(pc)) continue;
     let core = pc, inside = true;
-    for (const [n, c] of planes) {                          // 둘레 면으로 잘라 바깥 부분은 그대로 남긴다
+    for (const [n, c] of planes) {
       const parts = splitAt(core, n, c);
       if (!parts) { if (n.dot(core.mesh.position) > c) { inside = false; break; } continue; }
       const [outer, inner] = parts;
@@ -1954,11 +1966,81 @@ function stab(pt) {
       core = inner;
     }
     if (!inside || !pieces.has(core)) continue;
-    // 구멍 자리: 찌른 방향으로 격자 블록이 되어 날아간다(보이는 것만)
     setFree(core, false);
-    if (onScreen(core.mesh.position, core.radius)) voxelize(core, dir.clone().multiplyScalar(45 + Math.random() * 20)); else removePiece(core);
+    if (onScreen(core.mesh.position, core.radius)) voxelize(core, fly()); else removePiece(core);
   }
-  groundCloud(H.x, H.z, flatDir(dir), 10, 30, 8, 3, 10, 1.4);
+}
+// 평타 베기: 칼이 닿는 거리 안에서, 그은 길이만큼 얇은 칼자국만 낸다
+function gash(A, B) {
+  camera.updateMatrixWorld();
+  const BS = bladeStat(), P = camera.position.clone();
+  const dA = rayDir(A), dB = rayDir(B);
+  const N = new THREE.Vector3().crossVectors(dA, dB); if (N.lengthSq() < 1e-10) return; N.normalize();
+  const dir0 = Math.sign(B.x - A.x) || 1;
+  slashes++; swing = { t: 0, dir: dir0 }; sfx(0);
+  const meshes = [...pieces].map(p => p.mesh);
+  let best = null;
+  const mqHit = new Set();
+  for (let k = 0; k <= 8; k++) {
+    const sp = { x: A.x + (B.x - A.x) * k / 8, y: A.y + (B.y - A.y) * k / 8 };
+    rayDir(sp); const ray = raycaster.ray, d = ray.direction.clone();
+    for (const m of mqs) if (!m.dead && !mqHit.has(m)) { const rel = m.pos.clone().sub(ray.origin), al = rel.dot(d); if (al > 0 && al < BS.reach && rel.addScaledVector(d, -al).length() < 3.6) { mqHit.add(m); hitMosq(m, N.clone().multiplyScalar(dir0)); } }
+    const h = raycaster.intersectObjects(meshes, false)[0];
+    if (h && h.distance < BS.reach && (!best || h.distance < best.h.distance)) best = { h, d };
+  }
+  trails.push({ A: { ...A }, B: { ...B }, t: 0, hit: !!best, dir: dir0, gash: true });
+  if (!best) return;
+  const H = best.h.point.clone(), dir = best.d, pc0 = pcOfMesh(best.h.object);
+  const L = new THREE.Vector3().crossVectors(N, dir).normalize();
+  const half = Math.max(2.5, Math.min(BS.gashL / 2, best.h.distance * dA.angleTo(dB) / 2)), gw = 0.9, depth = BS.gashD;
+  const planes = [[N, N.dot(H) + gw], [N.clone().negate(), -N.dot(H) + gw], [L, L.dot(H) + half], [L.clone().negate(), -L.dot(H) + half], [dir, dir.dot(H) + depth]];
+  const reachR = half + depth + gw;
+  carve(planes, pc => pc.mesh.position.distanceTo(H) < reachR + pc.radius, () => dir.clone().multiplyScalar(18).addScaledVector(N, (Math.random() - 0.5) * 30).add(V(0, 6, 0)));
+  addCutLine([H.clone().addScaledVector(L, -half), H.clone().addScaledVector(L, half)]);
+  bladeFx({ wid: BS.w.id }, [H.clone().addScaledVector(L, -half * 0.5), H, H.clone().addScaledVector(L, half * 0.5)], -1);
+  hitDecor(q => q.distanceTo(H) < half + 3, dir);
+  hitStop = Math.max(hitStop, 0.05); shake = Math.max(shake, 0.25); impactT = 2;
+  crumbleSfx(14);
+  if (pc0) { bladeHit(pc0.bid, BS.dmg); addZeol(0.05); }
+}
+let thrust = null;
+let STAB_HALF = 6, STAB_DEPTH = 60;
+function stab(pt) {
+  camera.updateMatrixWorld();
+  const SR = bladeStat().reach * 1.2;
+  { const bs = bladeStat(); STAB_HALF = bs.stabR; STAB_DEPTH = bs.stabD; }
+  rayDir(pt);
+  const ray = raycaster.ray, dir = ray.direction.clone();
+  let hit = raycaster.intersectObjects([...pieces].map(p => p.mesh), false)[0];
+  if ((!hit || hit.distance > SR) && dir.y < -0.02) { const tg = -ray.origin.y / dir.y; if (tg < SR) hit = { distance: tg, point: ray.at(tg, V(0, 0, 0)), ground: true }; }
+  thrust = { t: 0 }; slashes++;
+  sfx(1);
+  bursts.push({ x: pt.x, y: pt.y, t: 0, s: 1.2 });
+  {                                                // 찌른 방향 가까이에 모기가 있으면 적중
+    let best = null, bd = 1e9;                    // 찌른 방향에서 가장 가까운 모기
+    for (const m of mqs) if (!m.dead) { const rel = m.pos.clone().sub(ray.origin), al = rel.dot(dir); if (al > 0 && al < SR && al < bd && rel.addScaledVector(dir, -al).length() < 3.4) { bd = al; best = m; } }
+    if (best && hitMosq(best, dir)) return;
+  }
+  if (!hit || hit.distance > SR) return;
+  const H = hit.point.clone();
+  hitStop = 0.06; impactT = 2; shake = Math.max(shake, 0.35); flash = Math.max(flash, 0.3);
+  punchSfx(0.5); crumbleSfx(20);
+  { const pc = !hit.ground && pcOfMesh(hit.object); if (pc) { bladeHit(pc.bid, bladeStat().dmg * 0.8); addZeol(0.04); } }
+  hitDecor(q => q.distanceTo(H) < STAB_HALF + 3, dir);
+  if (hit.ground) { breakGround(V(H.x, 0, H.z), dir, 8, 1.2); return; }
+  // 찌른 방향(dir)을 축으로 한 둥근 기둥(반지름 STAB_HALF, 깊이 STAB_DEPTH) 안을 비운다
+  const u = (Math.abs(dir.y) < 0.95 ? new THREE.Vector3().crossVectors(dir, V(0, 1, 0)) : V(1, 0, 0)).normalize();
+  const v = new THREE.Vector3().crossVectors(u, dir).normalize();
+  const planes = [];   // 12면으로 둘러 거의 둥근 구멍
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, n = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a)); planes.push([n, n.dot(H) + STAB_HALF]); }
+  const front = dir.dot(H) - 2, back = dir.dot(H) + STAB_DEPTH;
+  planes.push([dir, back]);
+  carve(planes, pc => {
+    const p = pc.mesh.position, al = dir.dot(p);
+    if (al + pc.radius < front || al - pc.radius > back) return false;
+    return Math.abs(u.dot(p) - u.dot(H)) <= STAB_HALF + pc.radius && Math.abs(v.dot(p) - v.dot(H)) <= STAB_HALF + pc.radius;
+  }, () => dir.clone().multiplyScalar(45 + Math.random() * 20));
+  groundCloud(H.x, H.z, flatDir(dir), 6, 20, 5, 2, 6, 1);
 }
 function punch(pt) {
   camera.updateMatrixWorld();
@@ -2395,7 +2477,7 @@ canvas.addEventListener('pointermove', e => {
 function endPointer(e) {
   pointers.delete(e.pointerId);
   if (locked() && e.button !== 0) return;
-  if (mode === 'slice' && A && e.type === 'pointerup') { if (Math.hypot(Bcur.x - A.x, Bcur.y - A.y) > 25) doSlice(A, Bcur); else stab(A); }
+  if (mode === 'slice' && A && e.type === 'pointerup') { if (Math.hypot(Bcur.x - A.x, Bcur.y - A.y) > 25) { if (zeolArm && zeol >= 1) { zeolArm = false; zeol = 0; updateZeol(); updateHelp(); doSlice(A, Bcur); } else gash(A, Bcur); } else stab(A); }
   if (mode === 'slice') A = null;
   if (mode === 'fist' && fistHold) {
     if (e.type === 'pointerup') fireSpec(fistHold);
@@ -2409,12 +2491,14 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
   if (e.code === 'KeyR' && started && !paused && game.on) resetGame();
+  if (e.code === 'KeyE' && started) armZeol();
   if (e.code === 'Digit1') setWeapon('sword');
   if (e.code === 'Digit2') setWeapon('fist');
   if (e.code === 'KeyQ') setWeapon(weapon === 'sword' ? 'fist' : 'sword');
 });
 addEventListener('keyup', e => keys.delete(e.code));
 for (const b of document.querySelectorAll('#weapons button')) b.addEventListener('click', () => { ensureAudio(); setWeapon(b.dataset.w); });
+$('#zeolBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ensureAudio(); armZeol(); });
 updateHelp();
 addEventListener('blur', () => keys.clear());
 
@@ -2521,11 +2605,20 @@ function drawFx(rdt) {
     ctx.fillStyle = `rgba(255,255,255,${k})`; slashPath(x0, y0, x1, y1, width * 0.45, bend); ctx.fill();
     ctx.restore();
     // 일섬: 칼자국을 따라 화면 끝까지 그어지는 가는 빛줄기
-    if (tr.hit && tr.t < 0.22) {
+    if (tr.hit && !tr.gash && tr.t < 0.22) {
       const q = 1 - tr.t / 0.22, ux = dx / L, uy = dy / L, F = Math.hypot(W, H);
       ctx.strokeStyle = `rgba(255,255,255,${q})`; ctx.lineWidth = 1 + 5 * q * (tr.t < 0.05 ? tr.t / 0.05 : 1);
       ctx.beginPath(); ctx.moveTo(tr.A.x - ux * F, tr.A.y - uy * F); ctx.lineTo(tr.B.x + ux * F, tr.B.y + uy * F); ctx.stroke();
     }
+  }
+  // 맞은 건물 위 피해 막대(최근 2.5초 안에 맞은 것만)
+  for (const b of buildings) {
+    if (b.done || !(b.hitT > 0)) continue;
+    b.hitT -= rdt; const d = bDmg.get(b.id) || 0; if (!d) continue;
+    const q = V(b.cx, b.top0 + 4, b.cz).project(camera); if (q.z > 1) continue;
+    const x = (q.x + 1) / 2 * innerWidth, y = (1 - q.y) / 2 * innerHeight, bw = 54, k = Math.min(1, d / bHpMax(b)), a = Math.min(1, b.hitT * 2);
+    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(22,24,29,.7)'; ctx.fillRect(x - bw / 2 - 2, y - 5, bw + 4, 10);
+    ctx.fillStyle = '#ffcf3a'; ctx.fillRect(x - bw / 2, y - 3, bw * k, 6); ctx.globalAlpha = 1;
   }
   // '절!' 도장(붓글씨)
   for (let i = stamps.length - 1; i >= 0; i--) {
@@ -2916,7 +3009,7 @@ function stopBuild(M) {
 function restoreBuilding(b) {
   for (const pc of [...pieces]) if (pc.bid === b.id) removePiece(pc);
   for (const o of b.specs) spawnPiece(o);
-  b.done = false; destroyed = Math.max(0, destroyed - 1);
+  b.done = false; b.falling = 0; bDmg.delete(b.id); destroyed = Math.max(0, destroyed - 1);
   warn('건물이 다시 세워졌다!', 1.6); crumbleSfx(6); updateCount();
 }
 function updateTargets(dt) {
@@ -3106,7 +3199,7 @@ function updateCount() {
   if (B) { $('#bossName').textContent = `${B.boss === 2 ? '최종 보스' : '중간 보스'} · ${B.name}`; $('#bossFill').style.width = (B.hp / B.maxHp * 100) + '%'; }
 }
 function startRound() {
-  paused = false; $('#sysBtns').classList.remove('hidden');
+  paused = false; $('#sysBtns').classList.remove('hidden'); $('#zeolBtn').classList.remove('hidden');
   $('#hpBox').classList.toggle('hidden', game.mode === 'ta');
   if (game.mode === 'ta') {                     // 타임어택: 모기 없이 제한 시간 안에 건물만 부숴 점수
     game.on = true; game.over = false; game.limit = game.time = game.taLen; game.score = 0; game.broke = 0; game.hp = maxHp(); hurt = 0;
@@ -3123,7 +3216,7 @@ function endGame(win) {
   if (game.over) return;
   game.over = true; game.on = false; stopBuzz(); for (const m of mqs) if (m.bld) stopBuild(m);
   if (document.pointerLockElement) document.exitPointerLock();
-  $('#sysBtns').classList.add('hidden');
+  $('#sysBtns').classList.add('hidden'); $('#zeolBtn').classList.add('hidden');
   if (game.mode === 'ta') { endTimeAttack(); return; }
   $('#rankBox').classList.add('hidden');
   const last = win && game.stage >= STAGES;
@@ -3183,7 +3276,7 @@ function checkBuildings() {
     const mul = 1 + 0.5 * (newly - 1);                                     // 한 번에 여러 채 무너뜨리면 콤보
     const add = Math.round(pts * mul); game.score += add; game.broke += newly; pop(add.toLocaleString() + (newly > 1 ? ` (${newly}채 콤보)` : ''));
   }
-  if (newly && game.on) gainXp(pts / 8);                                  // 건물 1채 약 15~35 경험치
+  if (newly && game.on) { gainXp(pts / 8); addZeol(0.1); }                                  // 건물 1채 약 15~35 경험치
   if (newly) { destroyed += newly; updateCount(); }
   if (game.on && game.mode === 'stage' && targets.length && targets.every(b => b.done)) endGame(true);   // 목표 건물을 모두 부수면 클리어
 }
@@ -3195,6 +3288,7 @@ function resetGame() {
   buildSkyClouds((Math.random() * 1e9) | 0);
   clearCraters(); clearCutLines(); clearFloaters(); restoreDecor(); wakes.length = 0;
   destroyed = 0; slashes = 0; won = false; startTime = performance.now();
+  bDmg.clear(); zeol = 0; zeolArm = false; updateZeol();
   camPos.copy(START()); yaw = 0; pitch = 0.06; vy = 0;
   $('#win').classList.add('hidden');
   if (started) startRound(); else updateCount();
