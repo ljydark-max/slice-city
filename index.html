@@ -51,6 +51,10 @@ canvas{display:block}
 #zeolBtn.ready{opacity:1;animation:zpulse 1s ease-in-out infinite}
 #zeolBtn.armed{background:#d6262e;color:#fff;border-color:#fff;animation:none}
 @keyframes zpulse{50%{transform:scale(1.12)}}
+#stabBtn{position:fixed;right:max(18px,env(safe-area-inset-right,0px));top:calc(186px + env(safe-area-inset-top,0px));width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.8);
+  background:rgba(22,24,29,.55);color:#fff;font:inherit;font-weight:800;font-size:13px;cursor:pointer;box-shadow:var(--shadow);touch-action:none}
+#stabBtn:active,#stabBtn.hit{background:var(--accent)}
+body.touchplay #stabBtn{top:auto;width:72px;height:72px;font-size:15px;bottom:max(30px,env(safe-area-inset-bottom,0px));right:calc(max(22px,env(safe-area-inset-right,0px)) + 86px)}
 body.touchplay #zeolBtn{top:auto;bottom:calc(max(30px,env(safe-area-inset-bottom,0px)) + 86px);right:max(30px,env(safe-area-inset-right,0px))}
 .cine #count{color:#fff;text-shadow:0 0 10px rgba(0,0,0,.6)}
 #warn{margin-top:4px;font-size:13px;font-weight:800;color:#fff;background:rgba(40,160,90,.85);border-radius:999px;padding:4px 12px;display:inline-block}
@@ -109,6 +113,7 @@ body.touchplay #help{bottom:170px}
 <div id="joy" class="hidden"><div id="joyKnob"></div></div>
 <button id="jumpBtn" class="hidden">점프</button>
 <button id="zeolBtn" class="hidden" aria-label="절">절</button>
+<button id="stabBtn" class="hidden" aria-label="찌르기">찌르기</button>
 <div id="bossBox" class="hidden"><div id="bossName"></div><div id="bossBar"><div id="bossFill"></div></div></div>
 <div id="hpBox"><div id="hpLabel">체력 <span id="hpNum">100</span><span id="lvBadge">Lv 1</span></div><div id="hpBar"><div id="hpFill"></div></div></div>
 <div id="pop">+1</div>
@@ -849,7 +854,7 @@ function updateHelp() {
     : lk ? '<b>마우스</b> 시점 · <b>WASD</b> 이동 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>우클릭·휠·Q</b> 무기 바꾸기 · <b>Esc</b> 마우스 풀기'
     : '<b>화면 클릭</b> 마우스로 시점 잡기 · <b>WASD</b> 이동 · <b>Shift</b> 달리기 · <b>Space</b> 점프 · <b>Q</b> 무기 바꾸기';
   $('#help').innerHTML = (weapon === 'sword'
-    ? (zeolArm ? '<b>절 준비됨!</b> 크게 그어 건물을 통째로 베기 · ' : (lk ? '<b>누른 채 끌기</b> 베기 · <b>클릭</b> 찌르기 · <b>E</b> 절(게이지) · ' : '<b>드래그</b> 베기 · <b>클릭</b> 찌르기 · <b>절</b> 게이지 차면 필살 · '))
+    ? (zeolArm ? '<b>절 준비됨!</b> 크게 그어 건물을 통째로 베기 · ' : (lk ? '<b>누른 채 끌기</b> 베기 · <b>F</b> 찌르기(조준점) · <b>E</b> 절(게이지) · ' : isTouch ? '<b>드래그</b> 베기 · <b>찌르기</b> 버튼 · <b>절</b> 게이지 차면 필살 · ' : '<b>드래그</b> 베기 · <b>F·찌르기 버튼</b> 조준점 찌르기 · <b>E·절</b> 게이지 필살 · '))
     : '<b>클릭</b> 때리기 · <b>꾹 누르기</b> 기 모으기, 떼면 발사 · ') + move;
 }
 // Meshy로 만든 무기 모델: 불러오기 전에는 기존 도형 칼·주먹을 쓴다
@@ -901,6 +906,7 @@ function setWeapon(w) {
   weapon = w;
   swordPivot.visible = w === 'sword'; fistPivot.visible = w === 'fist';
   for (const b of document.querySelectorAll('#weapons button')) b.classList.toggle('on', b.dataset.w === w);
+  $('#stabBtn').style.visibility = w === 'sword' ? '' : 'hidden'; try { $('#cross').classList.toggle('hidden', !locked() && !(started && w === 'sword')); } catch {}
   fistHold = null; charge = 0; stopHum(); A = null;
   updateHelp();
 }
@@ -2436,7 +2442,7 @@ function tryLock() {
 }
 document.addEventListener('pointerlockerror', () => { lockErr++; });
 document.addEventListener('pointerlockchange', () => {
-  $('#cross').classList.toggle('hidden', !locked());
+  $('#cross').classList.toggle('hidden', !locked() && !(started && weapon === 'sword'));
   if (locked()) lockErr = 0; else { mode = null; A = null; if (fistHold) { fistHold = null; charge = 0; stopHum(); } }
   updateHelp();
 });
@@ -2477,7 +2483,7 @@ canvas.addEventListener('pointermove', e => {
 function endPointer(e) {
   pointers.delete(e.pointerId);
   if (locked() && e.button !== 0) return;
-  if (mode === 'slice' && A && e.type === 'pointerup') { if (Math.hypot(Bcur.x - A.x, Bcur.y - A.y) > 25) { if (zeolArm && zeol >= 1) { zeolArm = false; zeol = 0; updateZeol(); updateHelp(); doSlice(A, Bcur); } else gash(A, Bcur); } else stab(A); }
+  if (mode === 'slice' && A && e.type === 'pointerup') { if (Math.hypot(Bcur.x - A.x, Bcur.y - A.y) > 25) { if (zeolArm && zeol >= 1) { zeolArm = false; zeol = 0; updateZeol(); updateHelp(); doSlice(A, Bcur); } else gash(A, Bcur); } }
   if (mode === 'slice') A = null;
   if (mode === 'fist' && fistHold) {
     if (e.type === 'pointerup') fireSpec(fistHold);
@@ -2492,12 +2498,15 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyR' && started && !paused && game.on) resetGame();
   if (e.code === 'KeyE' && started) armZeol();
+  if (e.code === 'KeyF' && started) stabNow();
   if (e.code === 'Digit1') setWeapon('sword');
   if (e.code === 'Digit2') setWeapon('fist');
   if (e.code === 'KeyQ') setWeapon(weapon === 'sword' ? 'fist' : 'sword');
 });
 addEventListener('keyup', e => keys.delete(e.code));
 for (const b of document.querySelectorAll('#weapons button')) b.addEventListener('click', () => { ensureAudio(); setWeapon(b.dataset.w); });
+function stabNow() { if (!game.on || paused) return; if (weapon !== 'sword') setWeapon('sword'); const b = $('#stabBtn'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120); stab(CEN()); }
+$('#stabBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ensureAudio(); stabNow(); });
 $('#zeolBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ensureAudio(); armZeol(); });
 updateHelp();
 addEventListener('blur', () => keys.clear());
@@ -3199,7 +3208,7 @@ function updateCount() {
   if (B) { $('#bossName').textContent = `${B.boss === 2 ? '최종 보스' : '중간 보스'} · ${B.name}`; $('#bossFill').style.width = (B.hp / B.maxHp * 100) + '%'; }
 }
 function startRound() {
-  paused = false; $('#sysBtns').classList.remove('hidden'); $('#zeolBtn').classList.remove('hidden');
+  paused = false; $('#sysBtns').classList.remove('hidden'); $('#zeolBtn').classList.remove('hidden'); $('#stabBtn').classList.remove('hidden'); $('#cross').classList.toggle('hidden', !locked() && weapon !== 'sword');
   $('#hpBox').classList.toggle('hidden', game.mode === 'ta');
   if (game.mode === 'ta') {                     // 타임어택: 모기 없이 제한 시간 안에 건물만 부숴 점수
     game.on = true; game.over = false; game.limit = game.time = game.taLen; game.score = 0; game.broke = 0; game.hp = maxHp(); hurt = 0;
@@ -3216,7 +3225,7 @@ function endGame(win) {
   if (game.over) return;
   game.over = true; game.on = false; stopBuzz(); for (const m of mqs) if (m.bld) stopBuild(m);
   if (document.pointerLockElement) document.exitPointerLock();
-  $('#sysBtns').classList.add('hidden'); $('#zeolBtn').classList.add('hidden');
+  $('#sysBtns').classList.add('hidden'); $('#zeolBtn').classList.add('hidden'); $('#stabBtn').classList.add('hidden'); $('#cross').classList.add('hidden');
   if (game.mode === 'ta') { endTimeAttack(); return; }
   $('#rankBox').classList.add('hidden');
   const last = win && game.stage >= STAGES;
