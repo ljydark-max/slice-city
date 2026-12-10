@@ -283,6 +283,70 @@ const COL = {
   cut: new THREE.Color(0xb7bcc4),
 };
 // 건물 종류: 0 아파트(창 격자) · 1 사무실(통유리) · 2 주택(창틀·현관·박공지붕)
+/* ---------- 특수 건물: 가스(폭발), 유리(와장창), 황금(보너스) ---------- */
+const SPECIAL = {
+  gas: { wall: new THREE.Color(0xc9302c), roof: new THREE.Color(0xf2c230), hp: 0.5, label: '가스', bg: '#d6262e' },
+  glass: { wall: new THREE.Color(0x86cde6), roof: new THREE.Color(0x5aa6c4), hp: 0.4, label: '유리', bg: '#2a9fd0' },
+  gold: { wall: new THREE.Color(0xe6b422), roof: new THREE.Color(0xfff1a8), hp: 1.3, label: '황금', bg: '#d99a00' },
+};
+const specialIcons = [], iconTex = {};
+function addSpecialIcon(b) {
+  const K = SPECIAL[b.kind];
+  if (!iconTex[b.kind]) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = K.bg; g.beginPath(); g.roundRect(4, 4, 120, 56, 28); g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = '#fff'; g.font = '800 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(K.label, 64, 34);
+    iconTex[b.kind] = new THREE.CanvasTexture(c);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex[b.kind], depthWrite: false, depthTest: false, sizeAttenuation: false, fog: false })); sp.renderOrder = 5;
+  sp.scale.set(0.1, 0.05, 1);   // 거리와 상관없이 화면에서 같은 크기
+  sp.position.set(b.cx, b.top0 + 7, b.cz); sp.userData.b = b; scene.add(sp); specialIcons.push(sp); b.icon = sp;
+}
+function updateSpecialIcons(t) {
+  for (const sp of specialIcons) { const b = sp.userData.b; sp.visible = !b.done && !b.popped; sp.position.y = b.top0 + 7 + Math.sin(t * 2.5 + b.id) * 0.8; }
+}
+// 가스: 크게 터져 주변 건물에 큰 피해(가스끼리는 연쇄 폭발)
+function explodeGas(b) {
+  if (b.popped) return; b.popped = true; bDmg.delete(b.id);
+  const H = V(b.cx, Math.min(6, b.top0 * 0.3), b.cz);
+  punchGuard = Math.max(punchGuard, 12);
+  hitStop = Math.max(hitStop, 0.1); flash = 1; shake = Math.max(shake, 1.3); impactT = 4;
+  releaseBids(new Set([b.id]));
+  smash(H, V(0, 1, 0), Math.max(b.hx, b.hz) + 10, 1.8, 16);
+  for (const o of smash.last) if (pieces.has(o)) { const v = o.body.linvel(), r = awayCam(H, o.mesh.position.clone().sub(H).normalize()); o.body.setLinvel(V(v.x, v.y, v.z).addScaledVector(r, 30).add(V(0, 22, 0)), true); }
+  breakGround(V(H.x, 0, H.z), V(0, -1, 0), 10, 1.4);
+  hitDecor(q => q.distanceTo(H) < 30, V(0, 1, 0));
+  for (let i = 0; i < 60; i++) fxSpark(H.clone().add(rv(4)), rv(70).add(V(0, 25, 0)), i % 3 ? 0xff7a1a : 0xffe08a, 4, 16, 0.8 + Math.random() * 0.6, true, -4);
+  for (let i = 0; i < 24; i++) fxSpark(H.clone().add(rv(6)), rv(20).add(V(0, 14, 0)), 0x555555, 6, 20, 2.2, false);
+  groundCloud(H.x, H.z, V(1, 0, 0), 20, 40, 14, 5, 16, 2);
+  boomSfx(90); if (slowHold < 1.3) { slowTotal = slowHold = 1.3; timeScale = 0.25; }
+  warn('가스 폭발!', 1.2); comboHit(5);
+  for (const o of buildings) {
+    if (o === b || o.done) continue;
+    const d = Math.hypot(o.cx - b.cx, o.cz - b.cz); if (d > 60) continue;
+    domino.push({ id: o.id, at: gameClock + 0.15 + d / 120, dmg: bHpMax(o) * (o.kind === 'gas' ? 2 : 1.1) * (1 - d / 70) });
+  }
+}
+// 유리: 버티는 힘은 약하지만 깨지면 통째로 와장창
+function shatterGlass(b) {
+  if (b.popped) return; b.popped = true; bDmg.delete(b.id);
+  const bids = new Set([b.id]); releaseBids(bids);
+  punchGuard = Math.max(punchGuard, 10); shake = Math.max(shake, 0.8); flash = Math.max(flash, 0.6);
+  for (let y = b.top0 * 0.15; y < b.top0; y += Math.max(8, b.top0 / 5)) smash(V(b.cx, y, b.cz), V(0, 1, 0), Math.max(b.hx, b.hz) + 4, 0.5, 6);
+  for (let i = 0; i < 70; i++) fxSpark(V(b.cx + (Math.random() - 0.5) * b.hx * 2, Math.random() * b.top0, b.cz + (Math.random() - 0.5) * b.hz * 2), rv(30), i % 2 ? 0xd8f6ff : 0x9fe2ff, 1.2, 3, 1 + Math.random(), true, -9);
+  glassSfx(); warn('와장창!', 1); comboHit(4);
+}
+function glassSfx() {
+  if (!actx) return;
+  const t = actx.currentTime;
+  for (let i = 0; i < 9; i++) {
+    const o = actx.createOscillator(), g = actx.createGain(), at = t + i * 0.035 + Math.random() * 0.03;
+    o.type = 'sine'; o.frequency.value = 1800 + Math.random() * 3200;
+    g.gain.setValueAtTime(0.08, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.25);
+    o.connect(g).connect(master); o.start(at); o.stop(at + 0.26);
+  }
+  crumbleSfx(25);
+}
 const STYLES = {
   apt: { id: 0, walls: [0xe9e2d6, 0xf1efe9, 0xdcdfe3, 0xeadfc6, 0xd5cab8], roof: [0x9a9fa6, 0x8c9299] },
   office: { id: 1, walls: [0xaab3bd, 0x8f99a4, 0xc4c9cf], roof: [0x6f757c, 0x7c838b] },
@@ -778,7 +842,9 @@ function buildCity(seed) {
       let floors = landmark ? 52 : Math.round(4 + core * core * 40 * (0.45 + rng() * 0.8) + rng() * 6);
       const hx = lhx * (0.84 + rng() * 0.14), hz = lhz * (0.84 + rng() * 0.14);
       const type = landmark || floors >= 16 ? (rng() < 0.7 ? 'office' : 'apt') : (rng() < 0.3 ? 'office' : 'apt');
-      const S = STYLES[type], wall = pick(S.walls), roof = pick(S.roof);
+      const S = STYLES[type];
+      const kind = landmark ? null : floors <= 14 && rng() < 0.16 ? 'gas' : floors >= 14 && rng() < 0.12 ? 'glass' : rng() < 0.035 ? 'gold' : null;
+      const KC = kind && SPECIAL[kind], wall = KC ? KC.wall : pick(S.walls), roof = KC ? KC.roof : pick(S.roof);
       const bid = id++, origin = V(bx + dx, 0, bz + dz), quat = new THREE.Quaternion(), specs = [];
       const spawnPiece = o => { specs.push(o); return spawnPieceRaw(o); };   // 모기가 다시 세울 수 있게 처음 모습을 기록
       const podium = floors >= 14 && rng() < 0.75 ? 3 + Math.floor(rng() * 3) : 0;
@@ -797,7 +863,7 @@ function buildCity(seed) {
       spawnPiece({ faces: boxFaces(ox, top + slab * 2 + bh, oz, bxs, bh, bzs, roof, 1), origin, quat, bid, sleep: true, fixed: true, sty });
       let top0 = 0;
       for (const pc of pieces) if (pc.bid === bid) top0 = Math.max(top0, pc.mesh.position.y);
-      buildings.push({ id: bid, top0, cx: origin.x, cz: origin.z, done: false, specs, hx: fx > hx ? fx : hx, hz: fz > hz ? fz : hz, H: top + slab * 2 + bh * 2 });
+      buildings.push({ id: bid, kind, top0, cx: origin.x, cz: origin.z, done: false, specs, hx: fx > hx ? fx : hx, hz: fz > hz ? fz : hz, H: top + slab * 2 + bh * 2 });
     }
   }
   // 길가에 주차된 차(칠 수 있는 물리 조각)
@@ -809,11 +875,14 @@ function buildCity(seed) {
     const quat = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), (alongZ ? Math.PI / 2 : 0) + (rng() < 0.5 ? Math.PI : 0));
     spawnPiece({ faces: carFaces(pick(CAR_COLS)), origin, quat, bid: -1, sleep: true });
   }
+  for (const b of buildings) if (b.kind) addSpecialIcon(b);
 }
 function clearCity() {
   for (const pc of [...pieces]) removePiece(pc);
   for (const l of lots) { scene.remove(l); l.geometry.dispose(); }
   lots.length = 0;
+  for (const s of specialIcons) scene.remove(s);
+  specialIcons.length = 0;
 }
 
 /* ---------- 손에 든 칼 ---------- */
@@ -1930,7 +1999,7 @@ function splitAt(pc, N, c) {
 const bDmg = new Map();          // 건물 id → 누적 피해
 let zeol = 0, zeolArm = false;   // 절 게이지(0~1), 다음 베기를 절로 쓸지
 const pcOfMesh = m => { for (const pc of pieces) if (pc.mesh === m) return pc; return null; };
-const bHpMax = b => 3 + b.H / 15;  // 낮은 건물 약 5, 높은 건물 약 9 (카타나 평타, 콤보 없을 때 대략 그 횟수)
+const bHpMax = b => (3 + b.H / 15) * (b.kind ? SPECIAL[b.kind].hp : 1);  // 낮은 건물 약 5, 높은 건물 약 9 (카타나 평타, 콤보 없을 때 대략 그 횟수)
 function addZeol(v) {
   if (!game.on) return;
   const was = zeol >= 1; zeol = Math.min(1, zeol + v * (1 + Math.min(1, combo * 0.02))); updateZeol();
@@ -1948,13 +2017,14 @@ function armZeol() {
 }
 /* ---------- 콤보: 2.2초 안에 계속 맞히면 이어진다 ---------- */
 const domino = [];
+const specialDown = b => b.kind === 'gas' ? (explodeGas(b), true) : b.kind === 'glass' ? (shatterGlass(b), true) : false;
 function updateDomino() {
   for (let i = domino.length - 1; i >= 0; i--) {
     const d = domino[i]; if (gameClock < d.at) continue; domino.splice(i, 1);
     const b = buildings.find(x => x.id === d.id); if (!b || b.done) continue;
     shake = Math.max(shake, 0.35); crumbleSfx(25);
     const nd = (bDmg.get(b.id) || 0) + d.dmg; bDmg.set(b.id, nd); b.hitT = 2.5; comboHit(1);
-    if (nd >= bHpMax(b) && !((b.falling || 0) > gameClock)) { bDmg.delete(b.id); topple(b); warn('도미노!', 1); }
+    if (nd >= bHpMax(b) && !((b.falling || 0) > gameClock)) { bDmg.delete(b.id); if (!specialDown(b)) { topple(b); warn('도미노!', 1); } }
   }
 }
 const COMBO_T = 2.2, COMBO_MS = [10, 25, 50, 100];
@@ -1998,9 +2068,9 @@ function updateCombo(dt) {
 function bladeHit(bid, dmg) {
   dmg *= comboMul(); comboHit(1);
   const b = buildings.find(x => x.id === bid);
-  if (!b || b.done || (b.falling || 0) > gameClock) return;
+  if (!b || b.done || b.popped || (b.falling || 0) > gameClock) return;
   const d = (bDmg.get(bid) || 0) + dmg; bDmg.set(bid, d); b.hitT = 2.5;
-  if (d >= bHpMax(b)) { bDmg.delete(bid); topple(b); }
+  if (d >= bHpMax(b)) { bDmg.delete(bid); specialDown(b) || topple(b); }
 }
 // 피해가 다 찬 건물: 그 건물 하나만 비스듬히 잘라 넘어뜨린다
 function topple(b) {
@@ -3077,7 +3147,7 @@ function stopBuild(M) {
 function restoreBuilding(b) {
   for (const pc of [...pieces]) if (pc.bid === b.id) removePiece(pc);
   for (const o of b.specs) spawnPiece(o);
-  b.done = false; b.falling = 0; bDmg.delete(b.id); destroyed = Math.max(0, destroyed - 1);
+  b.done = false; b.falling = 0; b.popped = false; bDmg.delete(b.id); destroyed = Math.max(0, destroyed - 1);
   warn('건물이 다시 세워졌다!', 1.6); crumbleSfx(6); updateCount();
 }
 function updateTargets(dt) {
@@ -3338,7 +3408,10 @@ function checkBuildings() {
   let newly = 0, pts = 0; const fell = [];
   for (const b of buildings) {
     if (b.done || standing.has(b.id)) continue;
-    b.done = true; newly++; pts += Math.round((100 + b.H * 4) / 10) * 10;   // 높은 건물일수록 점수가 크다
+    b.done = true; newly++; let bp = Math.round((100 + b.H * 4) / 10) * 10;   // 높은 건물일수록 점수가 크다
+    if (b.kind === 'gas' && !b.popped && game.on) explodeGas(b);
+    if (b.kind === 'gold' && game.on) { bp *= 3; addZeol(0.35); comboHit(5); warn('황금 건물! 점수 3배', 1.4); for (let i = 0; i < 40; i++) fxSpark(V(b.cx, b.top0 * 0.5, b.cz).add(rv(6)), rv(30).add(V(0, 20, 0)), i % 2 ? 0xffd23a : 0xfff4b0, 1.5, 3.5, 1.4, true, -12); }
+    pts += bp;
     fell.push(b);
   }
   if (newly && game.on) {
@@ -3409,6 +3482,7 @@ function frame(now) {
   if (hitStop <= 0) { updateWaves(rdt); updateKi(rdt); updateShots(rdt); updateProjs(rdt * Math.max(ts, 0.5)); updateHoles(rdt * Math.max(ts, 0.5)); }
   updateFxP(rdt * Math.max(ts, 0.4)); updateBolts(rdt);
   if (!paused) { updateCombo(rdt); updateDomino(); }
+  updateSpecialIcons(gameClock);
   if (hitStop <= 0) updateWinds(rdt);
   updateCutLines(hitStop > 0 ? 0 : rdt);
   updateDecals(hitStop > 0 ? 0 : rdt * Math.max(ts, 0.5));
