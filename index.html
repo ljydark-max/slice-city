@@ -51,6 +51,13 @@ canvas{display:block}
 #zeolBtn.ready{opacity:1;animation:zpulse 1s ease-in-out infinite}
 #zeolBtn.armed{background:#d6262e;color:#fff;border-color:#fff;animation:none}
 @keyframes zpulse{50%{transform:scale(1.12)}}
+#combo{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:38%;pointer-events:none;text-align:left;color:#fff;text-shadow:0 2px 0 #16181d,0 0 6px rgba(0,0,0,.5);--c:#fff}
+#comboN{font:400 64px/0.9 "East Sea Dokdo",serif;color:var(--c);transform-origin:left bottom;transition:transform .08s}
+#combo.bump #comboN{transform:scale(1.35)}
+#comboL{font-weight:800;font-size:14px;letter-spacing:.1em}
+#comboBar{width:90px;height:5px;background:rgba(22,24,29,.5);border-radius:3px;margin-top:4px;overflow:hidden}#comboFill{height:100%;width:100%;background:var(--c)}
+#comboM{font-weight:800;font-size:12px;margin-top:3px;color:var(--c)}
+body.touchplay #combo{top:26%}
 #stabBtn{position:fixed;right:max(18px,env(safe-area-inset-right,0px));top:calc(186px + env(safe-area-inset-top,0px));width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.8);
   background:rgba(22,24,29,.55);color:#fff;font:inherit;font-weight:800;font-size:13px;cursor:pointer;box-shadow:var(--shadow);touch-action:none}
 #stabBtn:active,#stabBtn.hit{background:var(--accent)}
@@ -117,6 +124,7 @@ body.touchplay #help{bottom:170px}
 <div id="bossBox" class="hidden"><div id="bossName"></div><div id="bossBar"><div id="bossFill"></div></div></div>
 <div id="hpBox"><div id="hpLabel">체력 <span id="hpNum">100</span><span id="lvBadge">Lv 1</span></div><div id="hpBar"><div id="hpFill"></div></div></div>
 <div id="pop">+1</div>
+<div id="combo" class="hidden"><div id="comboN">0</div><div id="comboL">콤보</div><div id="comboBar"><div id="comboFill"></div></div><div id="comboM"></div></div>
 <div id="weapons"><button data-w="sword" class="on">1 카타나</button><button data-w="fist">2 주먹</button></div>
 <div id="help"></div>
 <div id="sysBtns" class="hidden"><button id="soundBtn" aria-label="소리">🔊</button><button id="pauseBtn" aria-label="일시정지">⏸</button></div>
@@ -1890,6 +1898,7 @@ function smash(H, dir, R, power, budget) {
   launchPieces(targets, H, dir, R, power);
   smash.last = targets;
   crumbleSfx(30);
+  if (list.length) comboHit(1);
 }
 function launchPieces(targets, H, dir, R, power) {
   for (const pc of targets) {
@@ -1921,10 +1930,10 @@ function splitAt(pc, N, c) {
 const bDmg = new Map();          // 건물 id → 누적 피해
 let zeol = 0, zeolArm = false;   // 절 게이지(0~1), 다음 베기를 절로 쓸지
 const pcOfMesh = m => { for (const pc of pieces) if (pc.mesh === m) return pc; return null; };
-const bHpMax = b => 4 + b.H / 12;  // 낮은 건물 약 6, 높은 건물 약 12 (카타나 평타 기준 대략 그 횟수)
+const bHpMax = b => 3 + b.H / 15;  // 낮은 건물 약 5, 높은 건물 약 9 (카타나 평타, 콤보 없을 때 대략 그 횟수)
 function addZeol(v) {
   if (!game.on) return;
-  const was = zeol >= 1; zeol = Math.min(1, zeol + v); updateZeol();
+  const was = zeol >= 1; zeol = Math.min(1, zeol + v * (1 + Math.min(1, combo * 0.02))); updateZeol();
   if (!was && zeol >= 1) { warn('절 게이지 가득! 절 버튼(E)을 누르고 베세요', 2); levelSfx(); }
 }
 function updateZeol() {
@@ -1937,7 +1946,57 @@ function armZeol() {
   zeolArm = !zeolArm; if (zeolArm && weapon !== 'sword') setWeapon('sword');
   updateZeol(); updateHelp();
 }
+/* ---------- 콤보: 2.2초 안에 계속 맞히면 이어진다 ---------- */
+const domino = [];
+function updateDomino() {
+  for (let i = domino.length - 1; i >= 0; i--) {
+    const d = domino[i]; if (gameClock < d.at) continue; domino.splice(i, 1);
+    const b = buildings.find(x => x.id === d.id); if (!b || b.done) continue;
+    shake = Math.max(shake, 0.35); crumbleSfx(25);
+    const nd = (bDmg.get(b.id) || 0) + d.dmg; bDmg.set(b.id, nd); b.hitT = 2.5; comboHit(1);
+    if (nd >= bHpMax(b) && !((b.falling || 0) > gameClock)) { bDmg.delete(b.id); topple(b); warn('도미노!', 1); }
+  }
+}
+const COMBO_T = 2.2, COMBO_MS = [10, 25, 50, 100];
+let combo = 0, comboT = 0, comboBest = 0, comboLast = -1;
+const comboMul = () => 1 + Math.min(1, combo * 0.04);            // 피해·게이지: 25콤보면 2배
+const comboScore = () => 1 + Math.min(50, combo) * 0.02;         // 타임어택 점수: 50콤보면 2배
+function comboSfx(n) {
+  if (!actx) return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, Math.min(24, n) / 12);
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  o.connect(g).connect(master); o.start(t); o.stop(t + 0.13);
+}
+function comboHit(n = 1) {
+  if (!game.on || paused) return;
+  if (gameClock - comboLast < 0.08 && n < 2) { comboT = COMBO_T; return; }   // 레이저처럼 연속 판정은 몰아서 1번
+  comboLast = gameClock;
+  const before = combo; combo += n; comboT = COMBO_T + Math.min(1.5, combo * 0.02); comboBest = Math.max(comboBest, combo);
+  comboSfx(combo);
+  for (const m of COMBO_MS) if (before < m && combo >= m) { warn(`${m} 콤보! 피해 ×${comboMul().toFixed(1)}`, 1.6); shake = Math.max(shake, 0.5); levelSfx(); }
+  drawCombo(true);
+}
+function drawCombo(bump) {
+  const el = $('#combo');
+  if (combo < 2) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const c = combo >= 50 ? '#ff3b3b' : combo >= 25 ? '#ff8a1e' : combo >= 10 ? '#ffcf3a' : '#ffffff';
+  el.style.setProperty('--c', c);
+  $('#comboN').textContent = combo;
+  $('#comboM').textContent = `피해 ×${comboMul().toFixed(2)}` + (game.mode === 'ta' ? ` · 점수 ×${comboScore().toFixed(2)}` : '');
+  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 90); }
+}
+function updateCombo(dt) {
+  if (combo <= 0) return;
+  comboT -= dt;
+  $('#comboFill').style.width = Math.max(0, comboT / COMBO_T * 100) + '%';
+  if (comboT > 0) return;
+  if (combo >= 10 && game.on) { const x = Math.round(combo * 0.6); gainXp(x); warn(`${combo} 콤보 끝 · 경험치 +${x}`, 1.4); }
+  combo = 0; drawCombo(false);
+}
 function bladeHit(bid, dmg) {
+  dmg *= comboMul(); comboHit(1);
   const b = buildings.find(x => x.id === bid);
   if (!b || b.done || (b.falling || 0) > gameClock) return;
   const d = (bDmg.get(bid) || 0) + dmg; bDmg.set(bid, d); b.hitT = 2.5;
@@ -3077,7 +3136,7 @@ const BLOOD = new THREE.Color(0x7a1010);
 function hitMosq(M, dir) {
   if (!game.on || M.dead || M.inv > 0) return false;
   if (M.bld) { stopBuild(M); warn(`${M.name}의 재건을 막았다!`, 1.2); }
-  M.inv = 0.35; M.flash = 0.25; M.hp--; game.hits++; pop(1);
+  M.inv = 0.35; M.flash = 0.25; M.hp--; game.hits++; pop(1); comboHit(2);
   M.state = 'stagger'; M.t2 = 0.6; M.diveT = Math.max(M.diveT, 1.6);
   M.vel.copy(dir).setY(0).normalize().multiplyScalar(22).add(V(0, 7, 0));
   const n = M.hp <= 0 ? 60 : 16;
@@ -3230,7 +3289,7 @@ function endGame(win) {
   $('#rankBox').classList.add('hidden');
   const last = win && game.stage >= STAGES;
   $('#winTitle').textContent = last ? '도시를 모두 부쉈다!' : win ? `스테이지 ${game.stage} 클리어` : game.hp <= 0 ? '쓰러졌다…' : '시간 초과';
-  $('#winMsg').textContent = `스테이지 ${game.stage}/${STAGES} · 건물 ${targetsDone()} / ${targets.length} · 모기 처치 ${mqs.filter(m => m.dead).length} / ${mqs.length} · 남은 체력 ${Math.max(0, Math.round(game.hp))} · ${(game.limit - game.time).toFixed(1)}초` +
+  $('#winMsg').textContent = `스테이지 ${game.stage}/${STAGES} · 최고 ${comboBest}콤보 · 건물 ${targetsDone()} / ${targets.length} · 모기 처치 ${mqs.filter(m => m.dead).length} / ${mqs.length} · 남은 체력 ${Math.max(0, Math.round(game.hp))} · ${(game.limit - game.time).toFixed(1)}초` +
     (win && !last ? (() => { const nx = stageInfo(game.stage + 1); return `\n다음 판: 건물 ${nx.bld}채 · 모기 ${nx.count}마리${nx.boss ? ` · ${nx.boss.boss === 2 ? '최종' : '중간'} 보스 ${MODEL_NAME[nx.boss.kind]}` : ''} · 더 빠르게 · 체력 30 회복`; })() : '');
   $('#againBtn').textContent = last ? '처음부터' : win ? '다음 스테이지' : '이 스테이지 다시';
   game.next = last ? 1 : win ? game.stage + 1 : game.stage;
@@ -3246,7 +3305,7 @@ function endTimeAttack() {
   store.set(rankKey(), list);
   const place = list.indexOf(rankMine) + 1;
   $('#winTitle').textContent = `시간 끝! ${game.score.toLocaleString()}점`;
-  $('#winMsg').textContent = `타임어택 ${game.taLen / 60}분 · 부순 건물 ${game.broke}채` + (place ? `\n이 기기 랭킹 ${place}위` : game.score ? '\n10위 밖' : '\n점수가 없어 기록하지 않았습니다');
+  $('#winMsg').textContent = `타임어택 ${game.taLen / 60}분 · 부순 건물 ${game.broke}채 · 최고 ${comboBest}콤보` + (place ? `\n이 기기 랭킹 ${place}위` : game.score ? '\n10위 밖' : '\n점수가 없어 기록하지 않았습니다');
   $('#rankName').value = rankMine.name === '나' ? '' : rankMine.name;
   renderRank(); $('#rankBox').classList.remove('hidden');
   $('#againBtn').textContent = '다시 하기';
@@ -3276,14 +3335,24 @@ function checkBuildings() {
     const b = byId.get(pc.bid), p = pc.mesh.position;
     if (p.y > b.top0 * 0.6 && Math.hypot(p.x - b.cx, p.z - b.cz) < 5) standing.add(pc.bid);
   }
-  let newly = 0, pts = 0;
+  let newly = 0, pts = 0; const fell = [];
   for (const b of buildings) {
     if (b.done || standing.has(b.id)) continue;
     b.done = true; newly++; pts += Math.round((100 + b.H * 4) / 10) * 10;   // 높은 건물일수록 점수가 크다
+    fell.push(b);
+  }
+  if (newly && game.on) {
+    comboHit(3 * newly);
+    // 도미노: 무너진 건물 높이 안에 있는 이웃 건물(가까운 2채)에 피해. 높은 건물일수록 멀리, 세게
+    for (const b of fell) {
+      const nb = buildings.filter(o => !o.done && o !== b).map(o => ({ o, d: Math.hypot(o.cx - b.cx, o.cz - b.cz) }))
+        .filter(x => x.d < b.top0 * 0.85).sort((x, y) => x.d - y.d).slice(0, 2);
+      for (const { o, d } of nb) domino.push({ id: o.id, at: gameClock + 0.4 + d / 60, dmg: bHpMax(o) * 0.55 * (1 - d / (b.top0 * 0.85)) * Math.min(1.5, b.top0 / 60) });
+    }
   }
   if (newly && game.on && game.mode === 'ta') {
     const mul = 1 + 0.5 * (newly - 1);                                     // 한 번에 여러 채 무너뜨리면 콤보
-    const add = Math.round(pts * mul); game.score += add; game.broke += newly; pop(add.toLocaleString() + (newly > 1 ? ` (${newly}채 콤보)` : ''));
+    const add = Math.round(pts * mul * comboScore()); game.score += add; game.broke += newly; pop(add.toLocaleString() + (newly > 1 ? ` (${newly}채 콤보)` : ''));
   }
   if (newly && game.on) { gainXp(pts / 8); addZeol(0.1); }                                  // 건물 1채 약 15~35 경험치
   if (newly) { destroyed += newly; updateCount(); }
@@ -3298,6 +3367,7 @@ function resetGame() {
   clearCraters(); clearCutLines(); clearFloaters(); restoreDecor(); wakes.length = 0;
   destroyed = 0; slashes = 0; won = false; startTime = performance.now();
   bDmg.clear(); zeol = 0; zeolArm = false; updateZeol();
+  combo = 0; comboT = 0; comboBest = 0; domino.length = 0; drawCombo(false);
   camPos.copy(START()); yaw = 0; pitch = 0.06; vy = 0;
   $('#win').classList.add('hidden');
   if (started) startRound(); else updateCount();
@@ -3338,6 +3408,7 @@ function frame(now) {
   if (steps) { checkImpacts(steps * STEP); guardFront(steps * STEP); }
   if (hitStop <= 0) { updateWaves(rdt); updateKi(rdt); updateShots(rdt); updateProjs(rdt * Math.max(ts, 0.5)); updateHoles(rdt * Math.max(ts, 0.5)); }
   updateFxP(rdt * Math.max(ts, 0.4)); updateBolts(rdt);
+  if (!paused) { updateCombo(rdt); updateDomino(); }
   if (hitStop <= 0) updateWinds(rdt);
   updateCutLines(hitStop > 0 ? 0 : rdt);
   updateDecals(hitStop > 0 ? 0 : rdt * Math.max(ts, 0.5));
