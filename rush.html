@@ -174,16 +174,16 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { THEMES, KAIJU, CHAPTERS, DEFENSE, RAID, PILOTS, PGR, GACHA, BASE, DIFF, MOVES, ROGUE, CROWN, SUPPORT, SUPMAX, PTS, PTP, PTR } from './rush-data.js?v=26';
-import { initPilot, pilotIcon } from './rush-pilot.js?v=26';
-import { initAce } from './rush-ace.js?v=26';
-import { initMsl } from './rush-msl.js?v=26';
-import { initBot } from './rush-bot.js?v=26';
-import { initRogue } from './rush-rogue.js?v=26';
-import { initSup, SVG as SUPI } from './rush-sup.js?v=26';
-import { initSpace } from './rush-space.js?v=26';
-import { initTitan } from './rush-titan.js?v=26';
-import { initPart } from './rush-part.js?v=26';
+import { THEMES, KAIJU, CHAPTERS, DEFENSE, RAID, PILOTS, PGR, GACHA, BASE, DIFF, MOVES, ROGUE, CROWN, SUPPORT, SUPMAX, PTS, PTP, PTR } from './rush-data.js?v=27';
+import { initPilot, pilotIcon } from './rush-pilot.js?v=27';
+import { initAce } from './rush-ace.js?v=27';
+import { initMsl } from './rush-msl.js?v=27';
+import { initBot } from './rush-bot.js?v=27';
+import { initRogue } from './rush-rogue.js?v=27';
+import { initSup, SVG as SUPI } from './rush-sup.js?v=27';
+import { initSpace } from './rush-space.js?v=27';
+import { initTitan } from './rush-titan.js?v=27';
+import { initPart } from './rush-part.js?v=27';
 // 받고 있는 모델·텍스처 수(t: 부른 것, n: 끝난 것)
 const LQ={n:0,t:0}; { const M=THREE.DefaultLoadingManager,a=M.itemStart,b=M.itemEnd; M.itemStart=u=>{ LQ.t++; a(u); }; M.itemEnd=u=>{ LQ.n++; b(u); }; }
 const $=s=>document.querySelector(s), V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), R=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -620,7 +620,7 @@ let pN=null; function showParts(k){ if(k) pN={k,t:performance.now()}; const T=pN
    RBK 로봇끼리 잰 화력 비율, REC 그 판을 절반 넘게 깨는 전투력 [이지…리얼리티] (중간 실력 봇으로 잼), RED 디펜스 · RER 레이드 · RET 초거대 레이드의 단계별 값 */
 const RBK={e:1,d:1.3,a:1.52,b:1.6,c:1.92}, REC={c1:[600,1000,1800,3800,8000],c2:[600,1000,1900,4000,8800],c3:[650,1100,2500,5000,9600],c4:[700,1200,2700,5400,10000],c5:[750,1350,3000,6200,11000],c6:[800,1550,3300,6600,12000],c7:[800,1600,3300,6600,12000]}, RED=[1000,1300,1700,2300,3000], RER=[1000,1300,1700,2300,4000], RET=[1450,2100,3300,5800,8000];
 const cpA=(g,c,b)=>.72*(1+.1*g)*(1+.03*g)+.16*(1+.15*c)+.12*(1+.15*b), cpL=p=>(1+p.s[0]/100)*Math.pow(1+p.s[1]/100,.55)*Math.pow(1+p.s[2]/100,.25)*Math.pow(1+p.s[3]/100,.35)*[1,1.05,1.1][p.g]*(1+.01*p.lv)/1.088;
-const cpow=(k=CH())=>Math.round(100*RBK[k]*cpA(WL('gun'),WL('can'),WL('bld'))*cpL(PLT.cur())*PRT.cp())*10;
+const cpow=(k=save.char,m=PRT.cp(),w=0)=>Math.round(100*RBK[k]*cpA(...['gun','can','bld'].map(q=>WL(q)+(q===w?1:0)))*cpL(PLT.cur())*m)*10, cpT=(t,d)=>t+(d?`<small>전투력 ${d>0?'+':''}${d.toLocaleString()}</small>`:'');   // cpT: 누르면 전투력이 얼마나 바뀌는지 단추 아래 줄에 적는다
 const recOf=()=>mode==='def'?RED[op.lv-1]:mode==='raid'?(KAIJU[bossId].titan?RET:RER)[op.rl-1]:REC[stage.id][op.d];
 let cpV=0; function cpDraw(){ if(!PRT||!PLT) return; const v=cpow(),v0=cpV,E=$('#cp'),b=E.children[1]; if(v===v0) return; cpV=v; E.classList.remove('up','dn'); if(!v0){ b.textContent=v.toLocaleString(); return; } E.children[2].textContent=(v>v0?'+':'')+(v-v0).toLocaleString(); void E.offsetWidth; E.classList.add(v>v0?'up':'dn'); const t=performance.now(),f=()=>{ if(cpV!==v) return; const k=clamp((performance.now()-t)/420,0,1); b.textContent=Math.round((v0+(v-v0)*(1-Math.pow(1-k,3)))/10)*10; b.textContent=(+b.textContent).toLocaleString(); if(k<1) requestAnimationFrame(f); }; f(); }
 const rcpH=a=>{ const m=cpow(save.char),q=m/a,[t,k]=q>=1.2?['여유','#6ff0a0']:q>=.95?['해볼 만함','#9fd8ff']:q>=.8?['버거움','#ffb84a']:['위험','#ff6a55']; return `<div class="rcp" style="--k:${k}"><span><small>권장 전투력</small><b>${a.toLocaleString()}</b></span><em>${t}</em><span><small>내 전투력</small><b>${m.toLocaleString()}</b></span></div>`; };
@@ -1904,7 +1904,7 @@ function launch(quick,noVeil){ if(!noVeil) veil(); applyOp(); $('#ops').classLis
 $('#go').onclick=()=>{ if(upD){ op.d=upD; upD=0; } start(); };
 function hangar(){ veil(); state='menu'; if(THM.id!=='city') setTheme('city'); DM={hp:1,bhp:1,atk:1,mix:{}}; mode='story'; $('#ops').classList.add('hidden'); reset(); say('',0); mech.visible=true; Object.assign(view,{char:save.char,skin:save.skin,fx:save.fx}); for(const q of ['#hud','#zeol','#mute','#over']) $(q).classList.add('hidden'); $('#parts').innerHTML=''; $('#menu').classList.remove('hidden'); drawMenu(); wear(); }
 $('#home').onclick=hangar;
-function drawUp(){ const k=view.up,u=UPG[k],l=WL(k),t=TI(l),c='#'+col(TC[t]).getHexString(),nx=[3,6,10].findIndex(x=>x>l); $('#info').innerHTML=`<h2>${u.n[t]} <span class="gr" style="--g:${c}">Lv.${l}</span></h2><p>${u.d(l)}</p><div class="pip" style="--c:${c}">${COST.map((_,i)=>`<b class="${i<l?'on ':''}${i===2||i===5||i===9?'t':''}"></b>`).join('')}</div><p><b>${nx<0?'최종 단계 도달':'다음 각성 '+u.x[nx]}</b></p>`; $('#cards').style.gridTemplateColumns=''; $('#cards').innerHTML=Object.entries(UPG).map(([i,v])=>`<button data-k="${i}" class="pic ${i===k?'sel':''}" style="--g:#${col(TC[TI(WL(i))]).getHexString()};--sw:url(rush-assets/tn_${i==='gun'?'g'+view.char:i}.webp) center/contain no-repeat"><i></i>${v.n[0]}<small>Lv.${WL(i)}</small></button>`).join(''); const A=$('#act'),q=COST[l]; A.className='buy'; A.disabled=l>=10||save.gems<q; A.textContent=l>=10?'최대 강화':save.gems<q?`보석 ${q-save.gems}개 더 필요`:`강화 · 보석 ${q}`; }
+function drawUp(){ const k=view.up,u=UPG[k],l=WL(k),t=TI(l),c='#'+col(TC[t]).getHexString(),nx=[3,6,10].findIndex(x=>x>l); $('#info').innerHTML=`<h2>${u.n[t]} <span class="gr" style="--g:${c}">Lv.${l}</span></h2><p>${u.d(l)}</p><div class="pip" style="--c:${c}">${COST.map((_,i)=>`<b class="${i<l?'on ':''}${i===2||i===5||i===9?'t':''}"></b>`).join('')}</div><p><b>${nx<0?'최종 단계 도달':'다음 각성 '+u.x[nx]}</b></p>`; $('#cards').style.gridTemplateColumns=''; $('#cards').innerHTML=Object.entries(UPG).map(([i,v])=>`<button data-k="${i}" class="pic ${i===k?'sel':''}" style="--g:#${col(TC[TI(WL(i))]).getHexString()};--sw:url(rush-assets/tn_${i==='gun'?'g'+view.char:i}.webp) center/contain no-repeat"><i></i>${v.n[0]}<small>Lv.${WL(i)}</small></button>`).join(''); const A=$('#act'),q=COST[l]; A.className='buy'; A.disabled=l>=10||save.gems<q; A.innerHTML=l>=10?'최대 강화':cpT(save.gems<q?`보석 ${q-save.gems}개 더 필요`:`강화 · 보석 ${q}`,cpow(save.char,PRT.cp(),k)-cpow()); }
 function upgrade(){ const k=view.up,l=WL(k),q=COST[l]; if(l>=10||save.gems<q) return; save.gems-=q; save.w={...save.w,[k]:l+1}; store(); pulse=.6; sPick(); sClank(1); flashT=.35; showParts(); drawMenu(); if(TI(l+1)>TI(l)){ const c='#'+col(TC[TI(l+1)]).getHexString(); $('#get').style.setProperty('--g',c); $('#gG').style.setProperty('--g',c); $('#gG').textContent='각성'; $('#gN').textContent=UPG[k].n[TI(l+1)]; $('#get').classList.remove('hidden'); sBlast(1); } }
 $('#fly').onclick=()=>{ audio(); opsOpen(); };
 /* ---------- 작전 선택: 챕터·디펜스·레이드 목록은 모두 rush-data.js에서 만든다 ---------- */
@@ -2163,7 +2163,7 @@ function endRaid(win){ const D=raid,K=KAIJU[bossId],l=op.rl,tot=Math.max(1,D.dm[
 function drawMenu(){ $('#gems').textContent=save.gems.toLocaleString(); cpDraw(); PLT.chip(); for(const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on',b.dataset.t===tab); $('#fly').classList.toggle('hidden',tab!=='up'&&tab!=='part'); PRT.show(tab==='part'); $('#tabs [data-t=part]').classList.toggle('nw',PRT.anyNew()); $('#tabs [data-t=up]').classList.toggle('can',Object.keys(UPG).some(k=>WL(k)<10&&save.gems>=COST[WL(k)])); showParts(); if(tab==='up') return drawUp(); if(tab==='part') return PRT.draw(); $('#cards').style.gridTemplateColumns=''; const I=ITEMS[tab],k=view[tab],q=I[k],G=GR_[q.g];
   $('#info').innerHTML=`<h2>${q.n}<span class="gr" style="--g:${G[1]}">${G[0]}</span></h2><p>${q.d}</p>${q.t?`<dl><dt>특성</dt><dd><b>${q.t[0]}</b> ${q.t[1]}</dd><dt>준필살</dt><dd><b>${BOT.SB[k].n}</b> ${BOT.SB[k].d}</dd><dt>필살</dt><dd><b>${q.ult}</b> ${q.u.split(': ')[1]}</dd></dl>`:q.u?`<p><b>${q.u}</b></p>`:''}`;
   $('#cards').innerHTML=Object.entries(I).map(([i,v])=>`<button data-k="${i}" class="${tab==='char'?'pic':''} ${i===k?'sel':''} ${has(tab,i)?'':'lock'}" style="--g:${GR_[v.g][1]};--sw:${tab==='char'?`url(rush-assets/tn_${i}.webp) center/cover`:v.sw}"><i></i>${v.n}<small>${save[tab]===i?'장착 중':has(tab,i)?'보유':'보석 '+v.p}</small></button>`).join('');
-  const A=$('#act'),own=has(tab,k); A.className=own?'':'buy'; A.disabled=!own&&save.gems<q.p; A.textContent=own?'출격':save.gems<q.p?`보석 ${q.p-save.gems}개 더 필요`:`보석 ${q.p}개로 열기`; }
+  const A=$('#act'),own=has(tab,k); A.className=own?'':'buy'; A.disabled=!own&&save.gems<q.p; A.innerHTML=own?'출격':cpT(save.gems<q.p?`보석 ${q.p-save.gems}개 더 필요`:`보석 ${q.p}개로 열기`,tab==='char'?cpow(k)-cpow():0); }
 $('#tabs').onclick=e=>{ if(e.target.dataset.t){ tab=e.target.dataset.t; drawMenu(); } };
 $('#cards').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; audio(); if(tab==='part') return PRT.cards(b.dataset.k); view[tab]=b.dataset.k; if(tab==='up'){ sPick(); drawMenu(); return; } if(has(tab,b.dataset.k)){save[tab]=b.dataset.k;store();} sPick(); drawMenu(); wear(); };
 $('#act').onclick=()=>{ audio(); if(tab==='part') return PRT.act(); if(tab==='up') return upgrade(); const k=view[tab],q=ITEMS[tab][k]; if(!has(tab,k)){ if(save.gems<q.p) return; save.gems-=q.p; save.own.push(tab+k); save[tab]=k; store(); drawMenu(); wear(); const G=GR_[q.g]; $('#get').style.setProperty('--g',G[1]); $('#gG').style.setProperty('--g',G[1]); $('#gG').textContent=G[0]; $('#gN').textContent=q.n; $('#get').classList.remove('hidden'); sPick(); sBlast(1); return; } opsOpen(); };
@@ -2348,7 +2348,7 @@ TTN=initTitan({scene,camera,V,R,clamp,col,P,mons,fxAdd,glow,sparks,chip,boom,bur
 SUP=initSup({THREE,scene,V,R,clamp,col,P,PM,mons,tt:()=>ttM(),hm:m=>hMul(m)||1,fxAdd,glow,sparks,boom,ringAt,flashAt,scorch,zap,crawl,sn,later,gate,hurt,word,say,trc,$,data:SUPPORT,audio,plane:planeG,boss:()=>state==='boss'?boss:null,part:()=>boss&&bossPart(),dmg:shotDmg,y:()=>mech.position.y,port:()=>camera.aspect<.8,num:(p,t)=>word(p,t,true),
  live:()=>(state==='run'||state==='boss')&&!cine&&!drop&&!dwn&&!fnl&&!(state==='boss'&&orb.t<IN[4]), full:()=>zg>=1&&BOT.S.cd<=0, fill:()=>{ addZ(1,1); BOT.S.cd=0; EV.n=EVN; EV.cd=0; }, spend:k=>{ save.sup[k]=Math.max(0,(save.sup[k]||0)-1); store(); },
  shake:v=>{ shake=Math.max(shake,v); }, flash:v=>{ flashT=Math.max(flashT,v); }, wreck:(q,r)=>{ for(const b of blds) if(!b.gone&&Math.abs(b.z-q.z)<11&&Math.abs(b.x-q.x)<r+9) hitBuilding(b,16); for(const c of cars) if(!c.v&&!c.dead&&Math.hypot(c.m.position.x-q.x,c.m.position.z-q.z)<r) carBoom(c); } });
-PRT=initPart({cpDraw,THREE,scene,$,V,R,clamp,col,P,PM,mons,save,store,PTS,PTP,PTR,GR:GR_,pack,fxAdd,glow,sparks,spark,chip,boom,ringAt,flashAt,scorch,zap,trc,sn,later,gate,hurt,mPos,word,puff,all:ALL_,skU,envT,gl,mech,mk,box,cyl,M4,gearM,audio,ray:rayFx,mz:mzAdd,casing,beam:BOT.beamFx,beamNew:BOT.beamNew,beamSet:BOT.beamSet,dome:BOT.dome,lob:o=>salv.push(o),pop:popShot,pw,
+PRT=initPart({cpDraw,cpT,cpow:m=>cpow(save.char,m),THREE,scene,$,V,R,clamp,col,P,PM,mons,save,store,PTS,PTP,PTR,GR:GR_,pack,fxAdd,glow,sparks,spark,chip,boom,ringAt,flashAt,scorch,zap,trc,sn,later,gate,hurt,mPos,word,puff,all:ALL_,skU,envT,gl,mech,mk,box,cyl,M4,gearM,audio,ray:rayFx,mz:mzAdd,casing,beam:BOT.beamFx,beamNew:BOT.beamNew,beamSet:BOT.beamSet,dome:BOT.dome,lob:o=>salv.push(o),pop:popShot,pw,
  jet:c=>{ jetM[0].uniforms.c.value.set(c||JC); jetM[1].uniforms.c.value.set(c||0xbfe2ff); if(c) jetM[1].uniforms.c.value.lerp(col(0xffffff),.6); JCg.set(c||0x5fb0ff).multiplyScalar(1.5); }, hide:inArm, wopen:()=>wopen, dash:()=>EV.t<EVT, ev:(n,k)=>{ EVN=n; EVC=2.6*k; EV.n=n; EV.cd=0; EV.u=''; $('#evb').classList.toggle('n3',n>2); }, shots:()=>shots.a, bs:()=>state==='boss'?boss&&boss.rise>=1?boss:null:ttM()?TTB:null,
  fire:()=>(state==='run'||state==='boss')&&!TTN.hush&&!cine&&!drop&&!dwn&&!(P.up>.2&&!(boss&&boss.stun>0))&&(state!=='boss'||!!boss&&boss.rise>=1),
  shake:v=>{ shake=Math.max(shake,v); }, stop:v=>{ hitStop=Math.max(hitStop,v); }, slow:v=>{ slowT=Math.max(slowT,v); }, flash:v=>{ flashT=Math.max(flashT,v); },
