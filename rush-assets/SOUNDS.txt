@@ -20,3 +20,5 @@ s_roar, s_growl : "Monster Roar 02" zerokingfull https://freesound.org/s/347410/
 - "Horde War Drums Loop" William Hector https://opengameart.org/content/horde-war-drums-loop
 
 s_z1~4, s_zd1~3, s_horde : "Zombies Sound Pack" artisticdude https://opengameart.org/content/zombies-sound-pack (CC0, 음역을 낮춰 겹침)
+
+s_chgA, s_chgB, s_lock, s_full, s_stage, s_tick : 위의 녹음("Electric Motor Whir", "100 CC0 SFX", "100 CC0 SFX #2", "100 CC0 metal and wood SFX", "Mech Stomp / Step Sound")을 속도·음역을 바꿔 겹쳐 만듦. 필살기 충전, 락온, 게이지 가득, 부품 줍는 소리
