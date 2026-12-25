@@ -2,3 +2,4 @@
 s_gun, s_tail, s_spin : "Minigun Burst Audio" rob762x51 https://freesound.org/s/165042/  + "minigun_ver1.wav" rob762x51 https://freesound.org/s/85246/
 s_motor : "Electric Motor Whir.aif" jasonLON https://freesound.org/s/125401/
 s_boom1~3, s_shot1~2 : "25 CC0 bang / firework SFX" rubberduck https://opengameart.org/node/92774
+s_roar, s_growl : "Monster Roar 02" zerokingfull https://freesound.org/s/347410/ + "Monster Roar" HelenKiller666 https://freesound.org/s/540500/
