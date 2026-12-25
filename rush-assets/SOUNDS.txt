@@ -1,0 +1,4 @@
+소리 출처 (모두 CC0 1.0, 출처 표기 의무 없음. 잘라 붙이고 음색을 다듬어 사용)
+s_gun, s_tail, s_spin : "Minigun Burst Audio" rob762x51 https://freesound.org/s/165042/  + "minigun_ver1.wav" rob762x51 https://freesound.org/s/85246/
+s_motor : "Electric Motor Whir.aif" jasonLON https://freesound.org/s/125401/
+s_boom1~3, s_shot1~2 : "25 CC0 bang / firework SFX" rubberduck https://opengameart.org/node/92774
