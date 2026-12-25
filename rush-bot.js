@@ -8,7 +8,7 @@ import * as THREE from 'three';
 
 export function initBot(G){
 const {V,R,clamp,col,fxAdd,glow,sparks,chip,boom,flashAt,scorch,ringAt,sn,gate,later,mPos,hurt,P,PM,scene,touch,noi,zap,crawl,word,puff,mons,cars,shots,carHit,shotDmg,uDm,uRt,pw,impactT,tPos,alive,rayFx,rayG,rayM,popShot,trc,casing}=G;
-const HP=Math.PI/2,TAU=Math.PI*2,TM={value:0},live=()=>G.state==='run'||G.state==='boss',bs=()=>G.state==='boss'&&G.boss&&G.boss.rise>=1?G.boss:null,eo=x=>1-Math.pow(1-clamp(x,0,1),3),K=()=>G.ch;
+const HP=Math.PI/2,TAU=Math.PI*2,TM={value:0},live=()=>G.state==='run'||G.state==='boss',bs=()=>G.state==='boss'&&G.boss&&G.boss.rise>=1?G.boss:G.tt(),eo=x=>1-Math.pow(1-clamp(x,0,1),3),K=()=>G.ch;
 const _d=V(),_e=V(),_u=V();
 
 /* ---------- 바닥 자국: 녹은 홈(빔)과 불타는 웅덩이(플라즈마) ---------- */
@@ -17,13 +17,13 @@ const flat=new THREE.PlaneGeometry(1,1).rotateX(-HP).translate(0,0,-.5), disc=ne
 // 홈: 가운데는 하얗게 끓고, 식으면서 갈라진 붉은 줄만 남다가 꺼진다
 const scars=dec(`void main(){ float x=abs(u.x-.5)*2.,L=u.y*z.y,n=texture2D(N,w.xz*.09).r,m=texture2D(N,w.xz*.31+.3).r,e=x+(n-.5)*.7+(m-.5)*.35,h=exp(-k*3.6),run=smoothstep(s,s-7.,L),end=smoothstep(0.,3.,L)*smoothstep(z.y,z.y-5.,L);
  float ch=smoothstep(1.,.35,e),hot=smoothstep(.62,.05,e)*(h+.22*smoothstep(.55,.42,m)*exp(-k*1.2)),wh=smoothstep(.3,.0,e)*h*h; vec3 o=c*hot*2.6+mix(c,vec3(1.),.75)*wh*3.; float a=ch*.82*smoothstep(1.,.55,k)*run*end; gl_FragColor=vec4(o*run*end*smoothstep(1.,.7,k),a); }`,touch?7:10,flat);
-let scI=0; function scar(x0,z0,x1,z1,w,c,life=1.9){ const m=scars[scI++%scars.length],l=Math.hypot(x1-x0,z1-z0); m.position.set(x0,.1+.004*(scI%5),z0); m.rotation.y=Math.atan2(-(x1-x0),-(z1-z0)); m.scale.set(w*2,1,l); const q=m.material.uniforms; q.z.value.set(w,l,0); q.k.value=0; q.s.value=0; q.c.value.set(c.r,c.g,c.b); m.userData={t:0,l:life}; m.visible=true; }
+let scI=0; function scar(x0,z0,x1,z1,w,c,life=1.9){ if(!G.flo(z0)||!G.flo((z0+z1)/2)) return; const m=scars[scI++%scars.length],l=Math.hypot(x1-x0,z1-z0); m.position.set(x0,.1+.004*(scI%5),z0); m.rotation.y=Math.atan2(-(x1-x0),-(z1-z0)); m.scale.set(w*2,1,l); const q=m.material.uniforms; q.z.value.set(w,l,0); q.k.value=0; q.s.value=0; q.c.value.set(c.r,c.g,c.b); m.userData={t:0,l:life}; m.visible=true; }
 // 불웅덩이: 부글거리는 용암빛 바닥, 가장자리는 검게 탄다
 const pools=dec(`void main(){ vec2 q=(u-.5)*2.; float r=length(q),a0=atan(q.y,q.x+1e-5),n=texture2D(N,w.xz*.075+vec2(T*.03,0.)).r,m=texture2D(N,w.xz*.21-vec2(0.,T*.07)).r,v=texture2D(N,w.xz*.47+T*.05).r,e=r+(n-.5)*.42+(m-.5)*.2;
  float on=smoothstep(0.,.08,k)*smoothstep(1.,.72,k),b=smoothstep(.98,.7,e),cr=pow(max(0.,1.-abs(m*.6+v*.4-.5)*3.2),3.),core=smoothstep(.62,.1,e); vec3 o=vec3(1.9,.42,.05)*cr*b*1.25+vec3(2.5,1.05,.2)*core*smoothstep(.42,.72,n*.55+v*.45)*1.3+vec3(.5,.06,.005)*b*(.35+.65*m); gl_FragColor=vec4(o*on*(.82+.18*sin(T*11.+a0*3.)),b*.86*on); }`,touch?7:10,disc);
-const fires=[]; let poI=0; function burn(p,r,l,D){ const m=pools[poI++%pools.length]; for(let i=fires.length-1;i>=0;i--) if(fires[i].m===m) fires.splice(i,1); m.position.set(p.x,.13+.004*(poI%5),p.z); m.rotation.y=R(TAU); m.scale.setScalar(r*1.15); m.userData={t:0,l}; m.visible=true; fires.push({m,x:p.x,z:p.z,r,t:0,l,k:0,D,f:0}); }
+const fires=[]; let poI=0; function burn(p,r,l,D){ const m=pools[poI++%pools.length]; for(let i=fires.length-1;i>=0;i--) if(fires[i].m===m) fires.splice(i,1); m.position.set(p.x,.13+.004*(poI%5),p.z); m.rotation.y=R(TAU); m.scale.setScalar(r*1.15); m.userData={t:0,l}; m.visible=G.flo(p.z-r*.6)&&G.flo(p.z+r*.6); fires.push({m,x:p.x,z:p.z,r,t:0,l,k:0,D,f:0}); }
 function decStep(dt){ for(const m of scars) if(m.visible){ const q=m.userData; q.t+=dt; const u=m.material.uniforms; u.k.value=q.t/q.l; u.s.value=q.t*420+7; if(q.t>=q.l) m.visible=false; } for(const m of pools) if(m.visible){ const q=m.userData; q.t+=dt; m.material.uniforms.k.value=q.t/q.l; if(q.t>=q.l) m.visible=false; }
-  for(let i=fires.length-1;i>=0;i--){ const f=fires[i]; f.t+=dt; const e=f.t/f.l; if(e>=1){ fires.splice(i,1); continue; } if((f.f-=dt)<=0&&e<.86){ f.f=touch?.055:.035; const a=R(TAU),r=f.r*Math.sqrt(R())*.92,x=f.x+Math.cos(a)*r,z=f.z+Math.sin(a)*r; fxAdd(0,V(x,.5,z),R(1.1,2.3),0xffffff,V(R(-.6,.6),R(4,8),R(-.6,.6)),R(.4,.75),{g0:.5}); if(R()<.22) fxAdd(2,V(x,2,z),R(1.4,2.4),0x2e2a2c,V(R(-.6,.6),R(4,7),0),R(.8,1.3),{al:.45,g0:.4}); if(R()<.3) sparks(V(x,.6,z),1,[0xffb050,0xff5a1a],9,V(0,1,0)); }
+  for(let i=fires.length-1;i>=0;i--){ const f=fires[i]; f.t+=dt; const e=f.t/f.l; if(e>=1){ fires.splice(i,1); continue; } if((f.f-=dt)<=0&&e<.86&&f.m.visible){ f.f=touch?.055:.035; const a=R(TAU),r=f.r*Math.sqrt(R())*.92,x=f.x+Math.cos(a)*r,z=f.z+Math.sin(a)*r; fxAdd(0,V(x,.5,z),R(1.1,2.3),0xffffff,V(R(-.6,.6),R(4,8),R(-.6,.6)),R(.4,.75),{g0:.5}); if(R()<.22) fxAdd(2,V(x,2,z),R(1.4,2.4),0x2e2a2c,V(R(-.6,.6),R(4,7),0),R(.8,1.3),{al:.45,g0:.4}); if(R()<.3) sparks(V(x,.6,z),1,[0xffb050,0xff5a1a],9,V(0,1,0)); }
     if((f.k-=dt)<=0){ f.k=.24; for(const m of [...mons]) if(!m.dead&&(m.y||0)<4&&Math.hypot(m.x-f.x,m.z-f.z)<f.r+m.s*.5) hurt(m,f.D,1); } } }
 
 /* ---------- 공통: 총구, 색, 겨누기 ---------- */

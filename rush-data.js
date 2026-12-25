@@ -49,6 +49,13 @@ export const THEMES = {
     cov: [.05, .035, .095, .34], crack: [[.26, .03, .62], [2.1, .75, 4]], vein: 1, wet: .9, sheen: .25, win: .9, wc: [.85, .55, 1.5], lit: .2, cloud: [.62, .46, .92, .42], gr: { s: .86, a: [.97, .92, 1.1], b: [1.02, .98, 1.05] },
     lamp: [0xd8b8ff, 2.4], leaf: [.17, .09, .28], far: [[.9, .5, 1.6], [.7, .25, 1.3]], wx: { k: 'mote', n: 480, box: [62, 34, 62], v: [0, 5.5, 3], w: .09, l: .26, c: [1.2, .55, 2.2], a: .75, sway: .8 }, deco: ['rift'], sign: ['차원 균열', '최종 방어선'], rift: 1, float: 1 },
 
+  // 우주 전장: 하늘·바닥은 rush-space.js가 따로 그린다(space:1)
+  space: { n: '우주 전장', space: 1, hor: [0x12303a, 0x0b1a22], top: 0x07121a, sd: [.34, .46, -.82], sg: [1, .9, .75], sun: 0xfff0dc, si: [5.2, 4.2], hs: 0x7fb8cc, hg: 0x7a4628, hi: [.62, .5], fog: [180, 1500],
+    env: { hz: [.42, .78, .86], tp: [.04, .09, .13], sn: [15, 13, 10], ci: [.03, .05, .06], wi: [.5, .3, .14], gd: [.30, .14, .06] },
+    envB: { hz: [.10, .13, .17], tp: [.02, .025, .035], sn: [3, 1.2, 1.4], ci: [.02, .02, .025], wi: [.8, .25, .3], gd: [.06, .03, .03] },
+    crack: [[1.1, .16, .22], [4, 1.9, 1.7]], wet: 0, win: 1, lit: .3, cloud: [.3, .4, .5, 0], gr: { s: .84, a: [.93, .99, 1.07], b: [1.05, 1, .95] },
+    lamp: [0x9fe6ff, 2], far: [[1, .62, .28], [1, .5, .2]], wx: { k: 'star', n: 420, box: [70, 44, 90], v: [0, 0, 26], w: .035, l: 3.2, c: [.75, .95, 1.1], a: .5 }, deco: [], sign: ['함대 전멸', '귀환 불가'] },
+
   // 좀비 디펜스: 등 뒤의 탐조등이 몰려오는 무리를 비춘다
   siege: { n: '최후의 방어선', hor: [0x33443f, 0x33443f], top: 0x0b1315, sd: [.34, .5, .79], sg: [.2, .28, .24], sun: 0xfff2d8, si: [3.6, 3.6], hs: 0x8fb0a8, hg: 0x2a322c, hi: [.7, .7], fog: [34, 190],
     env: { hz: [.34, .44, .4], tp: [.03, .05, .055], sn: [5, 4.6, 3.8], ci: [.035, .045, .042], wi: [1.2, .5, .16], gd: [.04, .05, .045] },
@@ -74,6 +81,9 @@ export const KAIJU = {
     seq: [['swarm', 'smash', 'rain', 'sweep', 'smash'], ['rain', 'swarm', 'smash2', 'breath', 'sweep'], ['rain2', 'swarm', 'smash3', 'breath2', 'sweep2']] },
   void: { plus: ['toss', 'swarm', 'charge'], n: '옵스쿠라', t: '균열의 군주', d: '중력을 무너뜨린다. 끌려 들어가기 전에 벗어나라.', c: [[.42, .06, 1], [2.5, 1, 4.4]], hue: .765, rim: [.75, .32, 1.35], spike: 0x2a2036, env: .85, rg: .2, dt: .25, s: 1.06, tideT: '균열의 파동! 빈틈으로 달려라!', rainT: '하늘의 파편이 떨어진다! 멈추지 마라!',
     seq: [['pull', 'smash', 'tide', 'sweep', 'rain'], ['tide', 'pull', 'smash2', 'breath', 'rain'], ['pull', 'tide2', 'smash3', 'rain2', 'breath2', 'sweep2']] },
+  // 초거대 보스: 싸움은 rush-titan.js가 맡는다(titan:1). 레이드 목록에는 아직 넣지 않는다
+  eclipse: { titan: 1, plus: ['cross', 'hole', 'lance'], n: '이클립토스', t: '별을 삼키는 자', d: '너무 커서 윤곽만 보인다. 몸을 따라 날며 핵을 부숴라.', c: [[1.1, .16, .22], [4, 1.9, 1.7]], hue: .965, rim: [1.2, .42, .5], spike: 0x2a2427, env: .7, rg: .2, dt: .25,
+    seq: [['spike', 'eye', 'meteor', 'slam', 'pulse', 'breath'], ['wall', 'claw', 'rib'], ['all']] },
 };
 
 /* 난도 다섯 단계
@@ -87,7 +97,8 @@ export const DIFF = [
   { n: '리얼리티', e: 'REALITY', c: '#ff2f55', d: '몇 번 맞으면 끝난다. 모든 것을 갖춘 조종사만.', cap: 46, hp: 4.6, bhp: 7.2, atk: 4, m: 1.65, sp: 1.25, sc: 1.26, glow: .9, plus: 3, mid: [.33, .66], tell: .72, gap: 0.3, drop: 1.15, more: 3, gem: 4.2, aura: 3 },
 ];
 // 화면에 보여 줄 공격 이름
-export const MOVES = { smash: '내려치기', sweep: '휩쓸기', breath: '브레스', toss: '투척', stomp: '지면 균열', tide: '원형 파동', rain: '연속 낙하', charge: '돌진', swarm: '무리 소환', pull: '중력 붕괴' };
+export const MOVES = { smash: '내려치기', sweep: '휩쓸기', breath: '브레스', toss: '투척', stomp: '지면 균열', tide: '원형 파동', rain: '연속 낙하', charge: '돌진', swarm: '무리 소환', pull: '중력 붕괴',
+  spike: '가시 줄', wall: '가시 벽', eye: '눈빛', meteor: '별똥별', slam: '손 내려찍기', claw: '손끝 광선', pulse: '심장 파동', rib: '갈비뼈 창', breath: '별빛 숨결', all: '일식', cross: '교차 눈빛', hole: '별 삼키기', lance: '별의 창' };
 
 /* 지원 장비: 출격 전에 보석으로 사 두고 전투 중에 버튼으로 부른다. 한 번 출격에 종류마다 SUPMAX 개까지 쓴다 */
 export const SUPMAX = 2;
@@ -106,6 +117,7 @@ export const ROGUE = {
   white: { k: ['a', 'b'], n: '화이트 레퀴엠', t: '폭주 포격 기체', c: 0x8fe0ff, a: [0x2a3440, 0xe8f2fa, .9], hp: 1.2, seq: ['beam', 'rain', 'gun', 'beam', 'dash'] },
   rust: { k: ['c', 'd'], n: '러스트 골리앗', t: '폭주 중장 기체', c: 0xffa01e, a: [0x1a0c04, 0x9a5a2a, .8], hp: 1.4, seq: ['plasma', 'dash', 'plasma', 'gun', 'dash'] },
   pale: { k: ['e', 'd'], n: '페일 하베스터', t: '감염된 기체', c: 0x9dff3a, a: [0x0a0e06, 0x6d7a55, .8], hp: 1.4, seq: ['gun', 'rain', 'gun', 'dash', 'plasma'] },
+  nova: { k: ['c', 'b'], n: '노바 저지', t: '별빛에 물든 기체', c: 0xff5a86, a: [0x0a0609, 0x5a4a56, .8], hp: 1.7, seq: ['plasma', 'beam', 'dash', 'bolt', 'rain'] },
   seraph: { k: ['a', 'c'], n: '보이드 세라프', t: '균열에 물든 기체', c: 0xb060ff, a: [0x08040f, 0x4a3a66, .8], hp: 1.6, seq: ['beam', 'bolt', 'dash', 'beam', 'plasma'] },
 };
 
@@ -116,8 +128,9 @@ export const CHAPTERS = [
   { id: 'c2', mb: ['storm', 'fang'], n: '폭우의 항만', d: '밤바다에서 무언가 올라온다. 항만을 지키고 해일의 주인을 끌어내라.', th: 'harbor', bs: 'abyss', mon: [.72, .95, 1.15], run: 1320, mix: { run: 1.3, fly: .6, spit: 1.4, big: 1 }, hp: 1.2, atk: 1.05, st: { hp: 60, t: 80 }, gem: 160 },
   { id: 'c3', mb: ['white', 'storm'], n: '눈보라의 관문', d: '눈보라가 삼킨 북부 관문. 빙하 속에서 거신이 깨어났다.', th: 'frost', bs: 'frost', mon: [1.5, 1.75, 2.05], run: 1340, mix: { run: .8, fly: 1.7, spit: 1, big: 1.2 }, hp: 1.42, atk: 1.1, st: { hp: 55, t: 85 }, gem: 200 },
   { id: 'c4', mb: ['rust', 'fang'], n: '모래에 묻힌 도시', d: '고철의 무덤이 된 사막 도시. 강철을 두른 마수가 달려온다.', th: 'waste', bs: 'scrap', mon: [1.4, 1.08, .78], run: 1380, mix: { run: 2, fly: .7, spit: .8, big: 1.7 }, hp: 1.68, atk: 1.15, st: { hp: 55, t: 85 }, gem: 250 },
-  { id: 'c5', mb: ['pale', 'rust'], n: '감염 구역', d: '포자가 도시를 뒤덮었다. 감염된 자들은 잠들지 않는다.', th: 'plague', bs: 'plague', mon: [.85, 1.12, .66], run: 1400, mix: { run: .5, fly: .8, spit: 1, big: .8, z1: 3.2, z2: 1.6, z5: .6, z3: .5 }, hp: 1.95, atk: 1.2, st: { hp: 50, t: 90 }, gem: 300 },
-  { id: 'c6', mb: ['seraph', 'white'], n: '갈라진 하늘', d: '하늘의 균열이 열렸다. 마지막 출격, 균열의 군주를 꿰뚫어라.', th: 'rift', bs: 'void', mon: [.78, .66, 1.2], run: 1440, mix: { run: 1.6, fly: 1.6, spit: 1.4, big: 1.6 }, hp: 2.3, atk: 1.28, st: { hp: 50, t: 95 }, gem: 400 },
+  { id: 'c5', mb: ['pale', 'rust'], n: '감염 구역', d: '포자가 도시를 뒤덮었다. 감염된 자들은 잠들지 않는다.', th: 'plague', bs: 'plague', mon: [.85, 1.12, .66], run: 1400, mix: { run: .5, fly: .8, spit: 1, big: .8, z1: 3.2, z2: 1.6, z5: .6, z3: .5 }, hp: 1.95, atk: 1.2, ma: .92, st: { hp: 50, t: 90 }, gem: 300 },
+  { id: 'c6', mb: ['seraph', 'white'], n: '갈라진 하늘', d: '하늘의 균열이 열렸다. 균열 너머의 군주를 꿰뚫어라.', th: 'rift', bs: 'void', mon: [.78, .66, 1.2], run: 1440, mix: { run: 1.6, fly: 1.6, spit: 1.4, big: 1.6 }, hp: 2.3, atk: 1.28, ma: .82, st: { hp: 50, t: 95 }, gem: 400 },
+  { id: 'c7', mb: ['nova', 'seraph'], n: '우주 전장', d: '별이 하나씩 꺼진다. 무너진 함대를 지나, 고향 별로 다가오는 그림자를 막아라.', th: 'space', bs: 'eclipse', mon: [1.05, .82, .9], run: 1500, mix: { run: 1.5, fly: 2, spit: 1.3, big: 1.5 }, hp: 2.7, atk: 1.32, mk: .72, ma: .7, st: { hp: 50, t: 60 }, gem: 500 },
 ];
 
 /* 좀비 디펜스
