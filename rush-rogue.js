@@ -13,7 +13,8 @@ const free=L=>L.find(m=>!tl.some(o=>o.m===m));
 // 줄: x 자리에 폭 w. T초 뒤에 f가 불린다
 function lane(x,w,T,o={}){ const m=free(LN); if(!m) return null; const q={m,x,w,t:0,T,l:1,...o}; m.material.uniforms.s.value=o.safe?1:0; tl.push(q); return q; }
 function disc(x,z,r,T,f,o={}){ const m=free(DC); if(!m) return null; const q={m,x,z,r,t:0,T,f,...o}; m.material.uniforms.s.value=0; tl.push(q); return q; }
-function tlStep(dt){ for(let i=tl.length-1;i>=0;i--){ const q=tl[i],m=q.m,u=m.material.uniforms; if(q.wait>0){ q.wait-=dt; m.visible=false; continue; } q.t+=dt; const k=clamp(q.t/q.T,0,1); if(q.t>=q.T&&!q.done){ q.done=1; q.f&&q.f(q); } if(q.x0!==undefined||q.off||q.t>q.T+(q.hold||.1)){ m.visible=false; tl.splice(i,1); continue; } m.visible=true; u.k.value=k; u.t.value=G.time(); u.w.value=q.done?.8:k>.8?.22+.22*Math.sin(q.t*50):0; if(q.l){ const z0=q.z0??-DZ+3,z1=9; m.position.set(q.x,.16,P.z+(z0+z1)/2); m.scale.set(q.w*(.4+.6*eo(q.t/.18)),1,z1-z0); } else { m.position.set(q.x,.17,P.z+q.z); m.scale.setScalar(q.r*(.5+.5*eo(q.t/.18))); m.scale.y=1; } } }
+// 맞은 순간 기체가 쓰러지거나 공격이 끊기면 목록이 통째로 비워진다. 그때는 이번 프레임을 그만둔다
+function tlStep(dt){ for(let i=tl.length-1;i>=0;i--){ const q=tl[i]; if(!q) break; const m=q.m,u=m.material.uniforms; if(q.wait>0){ q.wait-=dt; m.visible=false; continue; } q.t+=dt; const k=clamp(q.t/q.T,0,1); if(q.t>=q.T&&!q.done){ q.done=1; if(q.f){ q.f(q); if(tl[i]!==q) break; } } if(q.x0!==undefined||q.off||q.t>q.T+(q.hold||.1)){ m.visible=false; tl.splice(i,1); continue; } m.visible=true; u.k.value=k; u.t.value=G.time(); u.w.value=q.done?.8:k>.8?.22+.22*Math.sin(q.t*50):0; if(q.l){ const z0=q.z0??-DZ+3,z1=9; m.position.set(q.x,.16,P.z+(z0+z1)/2); m.scale.set(q.w*(.4+.6*eo(q.t/.18)),1,z1-z0); } else { m.position.set(q.x,.17,P.z+q.z); m.scale.setScalar(q.r*(.5+.5*eo(q.t/.18))); m.scale.y=1; } } }
 const tlOff=()=>{ for(const q of tl){ q.m.visible=false; } tl.length=0; };
 
 /* ---------- 등장 ---------- */
