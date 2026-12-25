@@ -1,7 +1,11 @@
 소리 출처 (모두 CC0 1.0, 출처 표기 의무 없음. 잘라 붙이고 음색을 다듬어 사용)
-s_gun, s_tail, s_spin : "Minigun Burst Audio" rob762x51 https://freesound.org/s/165042/  + "minigun_ver1.wav" rob762x51 https://freesound.org/s/85246/
+s_gun : 진짜 M134 연사 녹음 "Minigun Burst Audio" rob762x51 https://freesound.org/s/165042/ 에서 발사 시점을 찾아, 한 발마다 "25 CC0 bang / firework SFX"의 대포 소리를 얹음
+s_tail, s_shot1~2 : 위 녹음 + "Navy MK 15 Phalanx CIWS Anti-Air Fast Burst" qubodup https://freesound.org/s/163119/ (뒤울림) + "25 CC0 bang / firework SFX"
+s_spin : "minigun_ver1.wav" rob762x51 https://freesound.org/s/85246/
+s_missile, s_missile2, s_salvo : "25 CC0 bang / firework SFX"의 폭죽 발사 소리를 낮추고 대포 소리로 점화를 만듦
+s_lance : s_beam, s_beamS + "25 CC0 bang / firework SFX"
 s_motor : "Electric Motor Whir.aif" jasonLON https://freesound.org/s/125401/
-s_boom1~3, s_shot1~2 : "25 CC0 bang / firework SFX" rubberduck https://opengameart.org/node/92774
+s_boom1~3 : "25 CC0 bang / firework SFX" rubberduck https://opengameart.org/node/92774 + "Chunky Explosion" + "Cave In"(파편) + Phalanx CIWS 녹음의 뒤울림
 s_roar, s_growl : "Monster Roar 02" zerokingfull https://freesound.org/s/347410/ + "Monster Roar" HelenKiller666 https://freesound.org/s/540500/
 
 그 밖의 s_*.m4a : 아래 CC0 녹음을 속도·음역을 바꿔 겹쳐 만듦
