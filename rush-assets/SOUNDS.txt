@@ -3,3 +3,18 @@ s_gun, s_tail, s_spin : "Minigun Burst Audio" rob762x51 https://freesound.org/s/
 s_motor : "Electric Motor Whir.aif" jasonLON https://freesound.org/s/125401/
 s_boom1~3, s_shot1~2 : "25 CC0 bang / firework SFX" rubberduck https://opengameart.org/node/92774
 s_roar, s_growl : "Monster Roar 02" zerokingfull https://freesound.org/s/347410/ + "Monster Roar" HelenKiller666 https://freesound.org/s/540500/
+
+그 밖의 s_*.m4a : 아래 CC0 녹음을 속도·음역을 바꿔 겹쳐 만듦
+- "100 CC0 SFX" rubberduck https://opengameart.org/content/100-cc0-sfx
+- "100 CC0 SFX #2" rubberduck https://opengameart.org/content/100-cc0-sfx-2
+- "100 CC0 metal and wood SFX" rubberduck https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+- "75 CC0 breaking / falling / hit SFX" rubberduck https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+- "50 CC0 Sci-Fi SFX" rubberduck https://opengameart.org/content/50-cc0-sci-fi-sfx
+- "60 CC0 Sci-Fi SFX" rubberduck https://opengameart.org/content/60-cc0-sci-fi-sfx
+- "Metal Impact Sounds" BMacZero https://opengameart.org/content/metal-impact-sounds
+- "Mech Stomp / Step Sound" hc (Iwan Gabovitch 녹음 바탕) https://opengameart.org/content/mech-stomp-step-sound
+- "Cave In" StarNinjas https://opengameart.org/content/cave-in
+- "Rain & Long Thunder" WuxiaScrub https://opengameart.org/content/rain-long-thunder
+- "Chunky Explosion" Joth https://opengameart.org/content/chunky-explosion
+- "Machine Shutting Down" Cough-E https://opengameart.org/content/machine-shutting-down
+- "Horde War Drums Loop" William Hector https://opengameart.org/content/horde-war-drums-loop
