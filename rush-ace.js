@@ -37,7 +37,7 @@ const HP=Math.PI/2, TAU=Math.PI*2, UP=V(0,1,0), T={value:0}, live=()=>G.state===
 const add=(fs,un={},o={})=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{t:T,a:{value:0},...un},vertexShader:VS,fragmentShader:FH+fs,...o});
 const put=(g,m,o=7)=>{ const q=new THREE.Mesh(g,m); q.frustumCulled=false; q.renderOrder=o; q.visible=false; scene.add(q); return q; };
 const near=(x,z,r)=>G.mons.filter(m=>!m.dead&&Math.hypot(m.x-x,m.z-z)<r+(m.s||1)*.5), shake=v=>G.shake(v);
-const S={on:0,t:0,cd:0,cdM:1,ab:0,low:0,bs:0,w:0,vis:-1,hud:'',tl:0}; let A=null; const tails=[], tail=(l,f)=>tails.push({t:0,l,f});
+const S={on:0,t:0,cd:0,cdM:1,ab:0,low:0,bs:0,w:0,vis:-1,hud:'',tl:0}; let A=null, API={}; const tails=[], tail=(l,f)=>tails.push({t:0,l,f});
 
 /* ---------- 노바: 오버드라이브 ---------- 장갑이 달아오르고 불꽃이 몸을 감싼다. 옆으로 움직이면 잔상이 남는다 */
 const nova={
@@ -223,7 +223,7 @@ function talk(k,f){ if(!A) return; const s=A.ln&&A.ln[k]; if(!s||S.tl>0&&!f) ret
 
 /* ---------- 흐름 ---------- */
 function stopSk(){ if(S.on&&A){ S.on=0; SK[A.id].off(); } tails.length=0; if(bulldog.I) bulldog.hide(); if(nova.wl) nova.wl.visible=false; if(aegis.sh) aegis.sh.visible=false; for(const q of nova.gh||[]) q.m.visible=false; }
-function begin(){ stopSk(); A=PLT.cur(); const s=A.s,n=1+.12*A.lv,id=A.id; Object.assign(PM,{atk:1+s[0]/100,def:1+s[1]/100,spd:1+s[2]/100,ult:1+s[3]/100,ex:id==='hammer'?1+.25*n:1,crit:id==='sight'?.12*n:0,reg:id==='wrench'?.5*n:0,rate:1,sk:1,guard:0,slow:1,run:1}); P.hop=0; wash(); Object.assign(S,{on:0,t:0,ab:0,low:0,bs:0,tl:0,w:0,go:0,rg:0,def0:PM.def,spd0:PM.spd}); TK.classList.remove('on'); CU.className=''; if(A.sk){ S.cdM=A.sk.cd-1.5*A.lv; S.cd=S.cdM*.4; const K=SK[id]; if(!K.ok){ K.init(); K.ok=1; } S.w=4; B.style.setProperty('--c',A.c); B.innerHTML=`<i><img src="rush-assets/pf_${id}.webp" alt=""></i><em></em><b>${A.sk.n}</b>`; B.setAttribute('aria-label',A.sk.n); } S.hud=''; }
+function begin(){ stopSk(); A=PLT.cur(); const s=A.s,n=1+.12*A.lv,id=A.id; Object.assign(PM,{atk:1+s[0]/100,def:1+s[1]/100,spd:1+s[2]/100,ult:1+s[3]/100,ex:id==='hammer'?1+.25*n:1,crit:id==='sight'?.12*n:0,reg:id==='wrench'?.5*n:0,rate:1,sk:1,guard:0,slow:1,run:1}); if(API.part) API.part(PM); P.hop=0; wash(); Object.assign(S,{on:0,t:0,ab:0,low:0,bs:0,tl:0,w:0,go:0,rg:0,def0:PM.def,spd0:PM.spd}); TK.classList.remove('on'); CU.className=''; if(A.sk){ S.cdM=A.sk.cd-1.5*A.lv; S.cd=S.cdM*.4; const K=SK[id]; if(!K.ok){ K.init(); K.ok=1; } S.w=4; B.style.setProperty('--c',A.c); B.innerHTML=`<i><img src="rush-assets/pf_${id}.webp" alt=""></i><em></em><b>${A.sk.n}</b>`; B.setAttribute('aria-label',A.sk.n); } S.hud=''; }
 function clear(){ stopSk(); Object.assign(PM,{atk:1,def:1,spd:1,ult:1,ex:1,crit:0,reg:0,rate:1,sk:1,guard:0,slow:1,run:1}); P.hop=0; wash(); A=null; B.classList.add('hidden'); S.vis=-1; TK.classList.remove('on'); }
 const can=()=>A&&A.sk&&!S.on&&S.cd<=0&&live()&&!G.cine&&!G.drop&&!(G.dfd&&G.dfd.ph!=='fight'&&!G.mons.length)&&!(G.boss&&G.boss.rise<1);
 function press(){ if(!can()) return false; S.on=1; S.t=0; cut('sk',A.sk.n,A.ln.sk||A.cs); SK[A.id].start(); if(navigator.vibrate&&navigator.userActivation?.hasBeenActive) navigator.vibrate([20,30,60]); return true; }
@@ -241,5 +241,5 @@ const guard=(d,src)=>PM.guard?(aegis.block(d,src),true):false;
 // 회피 잔상: 신성의 잔상 틀을 파란색으로 빌려 쓴다
 const ghostPrep=()=>{ if(!nova.gh) nova.gh=[]; nova.ghosts(); };
 const ghost=()=>{ ghostPrep(); if(!(S.on&&A&&A.id==='nova')) nova.tint([.04,.3,1.2],[.35,1.1,2.]); nova.snap(); };
-return {begin,clear,step,press,guard,ghost,ghostPrep,talk,can,cutUlt:()=>A&&cut('ul',A.cs,A.ln.ult),S,SK,get A(){return A;},get shield(){return !!(S.on&&A&&A.id==='aegis');},wallHit(p,d=0){ aegis.wall(p,d); },hush(){ TK.classList.remove('on'); B.classList.add('hidden'); S.vis=0; }};
+return API={begin,clear,step,press,guard,ghost,ghostPrep,talk,can,cutUlt:()=>A&&cut('ul',A.cs,A.ln.ult),S,SK,get A(){return A;},get shield(){return !!(S.on&&A&&A.id==='aegis');},wallHit(p,d=0){ aegis.wall(p,d); },hush(){ TK.classList.remove('on'); B.classList.add('hidden'); S.vis=0; }};
 }

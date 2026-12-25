@@ -84,9 +84,9 @@ const SB={
  a:{n:'호라이즌',d:'굵은 빔을 옆으로 휘둘러 길 전체를 가른다',cd:11,c:'#ffd24a',i:'<path d="M5 36C14 14 34 14 43 36"/><path d="M24 40V22M13 37l5-14M35 37l-5-14"/>'},
  b:{n:'스턴 노바',d:'전기 충격파로 주변 적을 모두 멈춰 세운다',cd:12,c:'#7fd0ff',i:'<circle cx="24" cy="24" r="18"/><path d="M27 10 16 27h8l-3 12 12-18h-8z" fill="currentColor" stroke="none"/>'},
  c:{n:'인페르노',d:'플라즈마를 줄지어 떨어뜨려 길을 불바다로 만든다',cd:13,c:'#ff6a3a',i:'<path d="M24 5c3 8 12 12 12 23a12 12 0 0 1-24 0c0-6 4-8 5-14 4 2 5 5 5 8 3-4 4-10 2-17z"/>'}};
-const S={cd:0,cdM:1,t:9,l:0,k:'',yr:0,y0:0,ray:null,n:0,tk:0,dome:null,u:''};
+let API={}; const S={cd:0,cdM:1,t:9,l:0,k:'',yr:0,y0:0,ray:null,n:0,tk:0,dome:null,u:''};
 const can=()=>S.cd<=0&&S.t>=S.l&&live()&&G.free(); const sD=()=>shotDmg()*.8*Math.sqrt(uDm()*uRt())*PM.ex;
-function press(){ if(!can()) return false; const k=K(),q=SB[k]; S.k=k; S.t=0; S.n=0; S.tk=0; S.cdM=S.cd=q.cd; const near=shots.a.filter(o=>!o.back&&!o.x&&P.z-o.p.z<26&&P.z-o.p.z>-4).length,brk=G.brk(); if(brk){ S.cd*=.55; } else if(near){ S.cd*=.75; word(V(P.x,11,P.z-4),'요격!',false); } P.inv=Math.max(P.inv,.4); G.vib([20,20,50]); S.l={e:1,d:.7,a:.85,b:.5,c:.9}[k]; START[k](brk); hud(); return true; }
+function press(){ if(!can()) return false; const k=K(),q=SB[k]; S.k=k; S.t=0; S.n=0; S.tk=0; S.cdM=S.cd=q.cd*(API.part?API.part():1); const near=shots.a.filter(o=>!o.back&&!o.x&&P.z-o.p.z<26&&P.z-o.p.z>-4).length,brk=G.brk(); if(brk){ S.cd*=.55; } else if(near){ S.cd*=.75; word(V(P.x,11,P.z-4),'요격!',false); } P.inv=Math.max(P.inv,.4); G.vib([20,20,50]); S.l={e:1,d:.7,a:.85,b:.5,c:.9}[k]; START[k](brk); hud(); return true; }
 const START={
  e(){ sn('go',.6,1.2); sn('spin',.6,1.3); G.shake(.7); ringAt(V(P.x,.3,P.z),13,.5,0xffb070); for(let i=0;i<16;i++){ const a=i/16*TAU; fxAdd(2,V(P.x+Math.cos(a)*2,.5,P.z+Math.sin(a)*2),R(1.2,2),0xb9b2a6,V(Math.cos(a)*R(9,17),R(.4,2),Math.sin(a)*R(9,17)),R(.5,.8),{al:.45,g0:.4,nn:1}); } },
  d(){ sn('go',.6,1.1); sn('clank1',.6,.9); const D=sD()*4.4,n=18+3*G.lv.mis+3*G.tier; G.rush(n,D); },
@@ -115,5 +115,5 @@ const $=G.$; let E=null; function hud(){ E||=$('#sub'); if(!E) return; const k=K
 function step(dt){ TM.value+=dt; decStep(dt); beamStep(dt); flyStep(dt); subStep(dt); stunFx(dt); for(const m of domes) if(m.visible){ const q=m.userData; q.t+=dt; const k=q.t/q.l; if(k>=1){ m.visible=false; continue; } m.scale.setScalar(q.r*(.12+.88*eo(k))); m.material.uniforms.k.value=k; } hud(); }
 function clear(){ end(); S.cd=4; S.cdM=SB[K()].cd; for(const m of [...scars,...pools,...balls,...domes,...bms]) m.visible=false; fires.length=fly.length=0; S.u=''; }
 const beamNew=()=>{ const m=new THREE.Mesh(rayG,bmM.clone()); m.material.uniforms.N.value=noi; m.material.uniforms.t=TM; m.frustumCulled=false; m.renderOrder=6; scene.add(m); return m; };
-return {fire,step,clear,press,can,strike,blast,plasma,SB,S,hud,scar,burn,dome,beamFx,beamNew,beamSet,mats:()=>[scars[0],pools[0],balls[0],domes[0],bms[0]].map(m=>m.material),cyc,yaw};
+return API={fire,step,clear,press,can,strike,blast,plasma,SB,S,hud,scar,burn,dome,beamFx,beamNew,beamSet,mats:()=>[scars[0],pools[0],balls[0],domes[0],bms[0]].map(m=>m.material),cyc,yaw};
 }
