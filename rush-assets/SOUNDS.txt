@@ -18,3 +18,5 @@ s_roar, s_growl : "Monster Roar 02" zerokingfull https://freesound.org/s/347410/
 - "Chunky Explosion" Joth https://opengameart.org/content/chunky-explosion
 - "Machine Shutting Down" Cough-E https://opengameart.org/content/machine-shutting-down
 - "Horde War Drums Loop" William Hector https://opengameart.org/content/horde-war-drums-loop
+
+s_z1~4, s_zd1~3, s_horde : "Zombies Sound Pack" artisticdude https://opengameart.org/content/zombies-sound-pack (CC0, 음역을 낮춰 겹침)
