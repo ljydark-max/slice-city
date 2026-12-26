@@ -201,22 +201,22 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { THEMES, KAIJU, CHAPTERS, DEFENSE, RAID, PILOTS, PGR, GACHA, BASE, DIFF, MOVES, ROGUE, CROWN, SUPPORT, SUPMAX, PTS, PTP, PTR } from './rush-data.js?v=30';
-import { initPilot, pilotIcon } from './rush-pilot.js?v=30';
-import { initAce } from './rush-ace.js?v=30';
-import { initMsl } from './rush-msl.js?v=30';
-import { initBot } from './rush-bot.js?v=30';
-import { initRogue } from './rush-rogue.js?v=30';
-import { initSup, SVG as SUPI } from './rush-sup.js?v=30';
-import { initSpace } from './rush-space.js?v=30';
-import { initTitan } from './rush-titan.js?v=30';
-import { initPart } from './rush-part.js?v=30';
-import { initLivery, LIVERY } from './rush-livery.js?v=30';
-import { initNova } from './rush-nova.js?v=30';
-import { initShop } from './rush-shop.js?v=30';
-import { initSys } from './rush-sys.js?v=30';
-import { initZomb } from './rush-zomb.js?v=30';
-import { initFort } from './rush-fort.js?v=30';
+import { THEMES, KAIJU, CHAPTERS, DEFENSE, RAID, PILOTS, PGR, GACHA, BASE, DIFF, MOVES, ROGUE, CROWN, SUPPORT, SUPMAX, PTS, PTP, PTR } from './rush-data.js?v=31';
+import { initPilot, pilotIcon } from './rush-pilot.js?v=31';
+import { initAce } from './rush-ace.js?v=31';
+import { initMsl } from './rush-msl.js?v=31';
+import { initBot } from './rush-bot.js?v=31';
+import { initRogue } from './rush-rogue.js?v=31';
+import { initSup, SVG as SUPI } from './rush-sup.js?v=31';
+import { initSpace } from './rush-space.js?v=31';
+import { initTitan } from './rush-titan.js?v=31';
+import { initPart } from './rush-part.js?v=31';
+import { initLivery, LIVERY } from './rush-livery.js?v=31';
+import { initNova } from './rush-nova.js?v=31';
+import { initShop } from './rush-shop.js?v=31';
+import { initSys } from './rush-sys.js?v=31';
+import { initZomb } from './rush-zomb.js?v=31';
+import { initFort } from './rush-fort.js?v=31';
 // 받고 있는 모델·텍스처 수(t: 부른 것, n: 끝난 것)
 const LQ={n:0,t:0,q:[]}; { const M=THREE.DefaultLoadingManager,a=M.itemStart,b=M.itemEnd; M.itemStart=u=>{ LQ.t++; a(u); }; M.itemEnd=u=>{ LQ.n++; b(u); }; }
 // 받는 순서: 격납고에 서 있는 것부터 받는다. 전투에만 쓰는 것(LQ.q)은 첫 화면이 뜬 뒤에 하나씩 받고, 출격을 누르면 남은 것을 한꺼번에 받는다
