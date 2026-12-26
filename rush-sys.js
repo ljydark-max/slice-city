@@ -1,4 +1,4 @@
-/* 와르르 돌격 일시 정지, 설정, 나가기 확인, 뒤로 가기.
+/* 미스트랄 레인 일시 정지, 설정, 나가기 확인, 뒤로 가기.
    토스 연결부는 window.RushToss={close()}를 두고, 뒤로 가기가 오면 window.RushGame.back()을 부른다 */
 export const YCSS=`
 #sys{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:rgba(3,5,10,.72);padding:calc(16px + var(--sat)) 18px calc(16px + env(safe-area-inset-bottom,0px));box-sizing:border-box;color:#fff;word-break:keep-all;animation:shF .14s ease-out}

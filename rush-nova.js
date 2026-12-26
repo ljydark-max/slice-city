@@ -1,4 +1,4 @@
-/* 와르르 돌격 시즌 필살기 연출 '초신성': 밤하늘이 열리고 등 뒤에 금빛 성좌진이 펼쳐진다.
+/* 미스트랄 레인 시즌 필살기 연출 '초신성': 밤하늘이 열리고 등 뒤에 금빛 성좌진이 펼쳐진다.
    화려함만 다르다. 위력과 충전은 다른 필살 색과 똑같다 */
 export function initNova(G){
  const {THREE,scene,camera,V,R,clamp,eio,fxAdd,sparks,flashAt,ringAt,later,segs,col,grade,P}=G, U=grade.material.uniforms, INK=0xffc765;
