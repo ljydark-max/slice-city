@@ -231,7 +231,7 @@ function step(dt,rdt){ T.value+=rdt; if(S.tl>0&&!G.gup&&(S.tl-=rdt)<=0) TK.class
  // 처음 몇 장면에 한 번 그려 두면 스킬을 처음 쓸 때 멈칫하지 않는다
  if(S.w>0){ S.w--; const K=SK[A.id],L=[K.au,K.di,K.wl,K.d,K.w,K.sh,K.rt,K.sk,K.rb,...(K.b||[]),...(K.I||[])].filter(Boolean); for(const m of L){ m.visible=S.w>0; m.position.set(0,S.w>0?-40:0,S.w>0?P.z-20:0); } if(S.w===0) K.off(); }
  if(st==='end'||st==='menu'||st==='finish'||G.dwn){ if(S.on||tails.length) stopSk(); }
- if(l&&!G.cine){ if(!S.go){ S.go=1; talk('go'); } if(st==='boss'&&!S.bs&&G.boss&&G.boss.rise>=1){ S.bs=1; talk('boss',1); } if(P.hp<35&&!S.low){ S.low=1; talk('low',1); } if(P.hp>60) S.low=0;
+ if(l&&!G.cine){ if(!S.go&&!(G.dfd&&/drop|build/.test(G.dfd.ph))){ S.go=1; talk('go'); } if(st==='boss'&&!S.bs&&G.boss&&G.boss.rise>=1){ S.bs=1; talk('boss',1); } if(P.hp<35&&!S.low){ S.low=1; talk('low',1); } if(P.hp>60) S.low=0;
   if(PM.reg&&dt){ if(P.hp<100){ P.hp=Math.min(100,P.hp+PM.reg*dt); if((S.rg-=dt)<0){ S.rg=.9; const q=mech.localToWorld(V(R(-1.6,1.6),R(2,6),.8)); sparks(q,7,[0xffffff,0x9affc8,0x6fe0a0],8,V(0,.6,.6)); glow(q,1.2,col(0x6fe0a0).multiplyScalar(1.6)); } } if(G.dfd) for(const s of G.dfd.seg) if(s.hp>0&&s.hp<s.max) s.hp=Math.min(s.max,s.hp+s.max*.006*PM.reg*dt); }
   if(A.sk&&!S.on&&S.cd>0&&(S.cd-=dt)<=0){ sn('lock',.9,.8); sn('servo',.35,1.5); if((S.rn=(S.rn||0)+1)<=2&&G.gate('skr',4)) say(A.sk.n+' 준비 완료',.9); } }
  if(S.on&&dt){ S.t+=dt; const K=SK[A.id]; if(S.t>=A.sk.t){ S.on=0; K.off(); K.end(); S.cd=S.cdM; } else K.step(dt); } if(nova.gh) nova.idle(dt); for(let i=tails.length-1;i>=0;i--){ const q=tails[i]; q.t+=dt; q.f(q,dt); if(q.t>=q.l) tails.splice(i,1); }

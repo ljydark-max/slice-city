@@ -4,7 +4,7 @@ export function initNova(G){
  const {THREE,scene,camera,V,R,clamp,eio,fxAdd,sparks,flashAt,ringAt,later,segs,col,grade,P}=G, U=grade.material.uniforms, INK=0xffc765;
  let made=null, far0=0, spin=0, up=false, going=0;
  // 카메라 멀리보기를 줄여 도시를 걷어내고, 하늘과 성좌진은 늘 맨 뒤에 그린다
- const VS='varying vec3 p; varying vec2 u; void main(){ p=position; u=uv; vec4 q=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=vec4(q.xy,q.w*.9999,q.w); }';
+ const VS='uniform float w; varying vec3 p; varying vec2 u; void main(){ p=position; u=uv; vec4 q=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=vec4(q.xy,q.w*mix(.9999,-.98,w*smoothstep(.44,.6,abs(q.x)/max(q.w,.001))),q.w); }';
  const BG=`uniform float t,a,s,k; uniform vec3 c; uniform sampler2D m; varying vec3 p;
  float h(float x){ return fract(sin(x*91.7)*4375.5); }
  void main(){ vec3 d=normalize(p); float rad=acos(clamp(d.z,-1.,1.)), an=atan(d.y,d.x)/6.28318+.5; vec2 u=d.xy/(1.+abs(d.z))*.7;
@@ -25,7 +25,7 @@ export function initNova(G){
  const ring=(x,r,w)=>{ x.lineWidth=w; x.beginPath(); x.arc(0,0,r,0,7); x.stroke(); }, star=(x,X,Y,r,q,n=4,ro=0)=>{ x.beginPath(); for(let i=0;i<n*2;i++){ const a=ro+i*Math.PI/n-Math.PI/2,d=i%2?q:r; x[i?'lineTo':'moveTo'](X+Math.cos(a)*d,Y+Math.sin(a)*d); } x.closePath(); x.fill(); }, seg=(x,a,b,c,d,w)=>{ x.lineWidth=w; x.beginPath(); x.moveTo(a,b); x.lineTo(c,d); x.stroke(); };
  // 바깥 고리에 새긴 열두 별자리(점을 이은 모양). 실제 하늘의 별자리를 단순하게 줄였다
  const ZO=[[[-5,3],[-1,1],[3,-1],[5,-4]],[[-5,-4],[-1,0],[0,1],[5,-3],[0,1],[1,5]],[[-4,-5],[-3,0],[-4,5],[-3,0],[2,0],[4,-5],[2,0],[4,5]],[[0,-5],[0,0],[-4,4],[0,0],[4,4]],[[-5,4],[4,4],[5,0],[1,-1],[0,-4],[3,-5]],[[-5,-3],[-1,-1],[1,2],[5,4],[1,2],[-3,4],[-1,-1],[2,-4]],[[-4,4],[-2,-2],[3,-3],[4,3],[3,-3],[-2,-2]],[[-5,-4],[-3,0],[-1,3],[3,4],[5,1],[4,-1]],[[-4,0],[-1,-3],[2,-1],[1,3],[-3,3],[-1,-3],[2,-1],[5,-4]],[[-5,-2],[0,4],[5,-3],[1,-2],[-5,-2]],[[-5,-1],[-1,-3],[1,0],[5,-1],[1,0],[2,4]],[[-5,-4],[0,4],[5,-2],[3,-4],[5,-2]]];
- function make(){ if(made) return made; const U0=()=>({t:{value:0},a:{value:0},s:{value:0},k:{value:0},c:{value:col(INK)},m:{value:G.sky()}});
+ function make(){ if(made) return made; const U0=()=>({t:{value:0},w:{value:0},a:{value:0},s:{value:0},k:{value:0},c:{value:col(INK)},m:{value:G.sky()}});
   const bg=new THREE.Mesh(new THREE.SphereGeometry(30,48,32),new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,fog:false,uniforms:U0(),vertexShader:VS,fragmentShader:BG})); bg.renderOrder=2; bg.frustumCulled=false;
   const T=[disc(1024,x=>{ ring(x,.985,.011); ring(x,.95,.004); ring(x,.79,.004); ring(x,.765,.013); for(let i=0;i<180;i++){ const a=i*Math.PI/90,l=i%15?i%5?.014:.03:.05; seg(x,Math.sin(a)*.95,Math.cos(a)*.95,Math.sin(a)*(.95-l),Math.cos(a)*(.95-l),.004); } ZO.forEach((Z,i)=>{ x.save(); x.rotate(i*Math.PI/6); seg(x,0,-.79,0,-.95,.005); x.rotate(Math.PI/12); x.translate(0,-.862); x.scale(.0108,.0108); Z.forEach((p,j)=>{ if(j) seg(x,...Z[j-1],...p,.42); }); for(const p of Z) star(x,...p,1.7,.55); x.restore(); }); for(let i=0;i<12;i++){ const a=i*Math.PI/6; star(x,Math.sin(a)*.765,Math.cos(a)*.765,.036,.009,4,-a); } }),
    disc(1024,x=>{ ring(x,.97,.013); ring(x,.925,.004); for(let i=0;i<8;i++) for(const k of [2,3]){ const a=i*Math.PI/4,b=(i+k)*Math.PI/4; seg(x,Math.sin(a)*.925,Math.cos(a)*.925,Math.sin(b)*.925,Math.cos(b)*.925,k===3?.009:.004); } ring(x,.5,.004); ring(x,.47,.01); for(let i=0;i<96;i++){ const a=i*Math.PI/48; x.beginPath(); x.arc(Math.sin(a)*.72,Math.cos(a)*.72,i%4?.0035:.008,0,7); x.fill(); }
@@ -38,8 +38,8 @@ export function initNova(G){
  // 화면 가득 뒤집힌 빛: 터지는 순간 딱 한 번
  const inv=v=>{ U.uN.value=v; };
  // 필살기 카메라가 자리를 잡은 뒤에 부른다. m 로봇 자리, s 로봇 크기
- function cam(c,m,s,HOLD){ const M=make(),t=c.t,k=c.go?t-HOLD:0,p=c.p,B=M.bg.material.uniforms; if(!up){ up=true; far0=camera.far; spin=0; going=0; } M.g.visible=true; M.bg.position.set(m.x,m.y+3.6*s,m.z); const dt=1/60*(1+p*2+(c.go?5:0)); spin+=dt;
-  B.t.value=c.lt; B.a.value=eio(t/.16); B.s.value=c.go?1.25-.5*clamp(k/.7,0,1):t<.72?.1:.18+.72*p*p; B.k.value=c.go?1:0;
+ function cam(c,m,s,HOLD,wd=0){ const M=make(),t=c.t,k=c.go?t-HOLD:0,p=c.p,B=M.bg.material.uniforms; if(!up){ up=true; far0=camera.far; spin=0; going=0; } M.g.visible=true; M.bg.position.set(m.x,m.y+3.6*s,m.z); const dt=1/60*(1+p*2+(c.go?5:0)); spin+=dt;
+  B.t.value=c.lt; B.w.value=wd; B.a.value=eio(t/.16); B.s.value=c.go?1.25-.5*clamp(k/.7,0,1):t<.72?.1:.18+.72*p*p; B.k.value=c.go?1:0;
   const q=c.go?eio(k/.5):0, br=c.go?2.6*(1-eio((k-.12)/.62))+.35:.5+1.15*p+.35*c.kick; ce.set(m.x,m.y+5*s,m.z); dr.copy(ce).sub(camera.position).normalize(); M.S.forEach((o,i)=>{ const u=o.material.uniforms; o.position.copy(ce).addScaledVector(dr,9.5-i*1.1); o.rotation.set(.1*Math.sin(spin*.5+i),Math.PI+.16*Math.cos(spin*.4+i),spin*VR[i]*3); o.scale.setScalar(SZ[i]*(1+.05*c.kick+(c.go?q*(.55+.3*i):.05*p))); u.v.value=c.go?1.06:1.06*eio((t-AT[i][0])/AT[i][1]); u.a.value=br*(i===2?1.15:1)*(t<AT[i][0]?0:1); });
   const d=camera.position.distanceTo(M.bg.position)+6.5*s; if(Math.abs(camera.far-d)>.05){ camera.far=d; camera.updateProjectionMatrix(); }
   if(c.go&&!going){ going=1; G.flash(.16); } inv(c.go&&k>.015&&k<.085?1:0); }
